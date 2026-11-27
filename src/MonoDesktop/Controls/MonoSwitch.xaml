@@ -1,0 +1,44 @@
+<UserControl
+    x:Class="MonoDesktop.Controls.MonoSwitch"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Переключатель Mono: вся видимая пилюля 52x28 — hitbox (Button),
+       невидимых интерактивных зон нет, как у нативного ToggleSwitch. -->
+  <Button
+      x:Name="SwitchButton"
+      Width="52"
+      Height="28"
+      Padding="0"
+      Background="Transparent"
+      BorderThickness="0"
+      CornerRadius="{StaticResource MonoRadiusPill}"
+      AutomationProperties.Name="Тёмная тема"
+      Click="OnSwitchClick">
+    <Grid Width="52" Height="28">
+      <Border
+          x:Name="TrackOff"
+          CornerRadius="{StaticResource MonoRadiusPill}"
+          Background="{ThemeResource MonoSurface3Brush}"
+          BorderBrush="{ThemeResource MonoHairline1Brush}"
+          BorderThickness="1"
+          Visibility="{x:Bind OffTrackVisibility, Mode=OneWay}"/>
+      <Border
+          x:Name="TrackOn"
+          CornerRadius="{StaticResource MonoRadiusPill}"
+          Background="{ThemeResource MonoAccentBrush}"
+          Visibility="{x:Bind OnTrackVisibility, Mode=OneWay}"/>
+      <Ellipse
+          x:Name="Knob"
+          Width="20"
+          Height="20"
+          Fill="{ThemeResource MonoAccentTextBrush}"
+          HorizontalAlignment="Left"
+          Margin="4,0,0,0">
+        <Ellipse.RenderTransform>
+          <TranslateTransform x:Name="KnobShift"/>
+        </Ellipse.RenderTransform>
+      </Ellipse>
+    </Grid>
+  </Button>
+</UserControl>

@@ -30,6 +30,7 @@ public partial class TaskbarViewModel : ObservableObject
         {
             _suppressThemeApply = true;
             IsDarkTheme = isDark;
+            ThemeCaption = isDark ? "Dark" : "Light";
             _suppressThemeApply = false;
         };
 
@@ -54,9 +55,13 @@ public partial class TaskbarViewModel : ObservableObject
     [ObservableProperty]
     public partial string CurrentDate { get; set; }
 
-    /// <summary>Тёмная тема включена. Двусторонне связан с ToggleSwitch в панели задач.</summary>
+    /// <summary>Тёмная тема включена. Двусторонне связан с MonoSwitch в панели задач.</summary>
     [ObservableProperty]
     public partial bool IsDarkTheme { get; set; }
+
+    /// <summary>Подпись у переключателя темы: «Dark»/«Light».</summary>
+    [ObservableProperty]
+    public partial string ThemeCaption { get; set; } = "Light";
 
     /// <summary>Текст пункта меню переключения полноэкранного режима.</summary>
     [ObservableProperty]
@@ -67,6 +72,7 @@ public partial class TaskbarViewModel : ObservableObject
     {
         _suppressThemeApply = true;
         IsDarkTheme = _themeService.IsDarkThemeEffective();
+        ThemeCaption = IsDarkTheme ? "Dark" : "Light";
         _suppressThemeApply = false;
     }
 
