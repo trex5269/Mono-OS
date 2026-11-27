@@ -125,8 +125,16 @@ MonoOS/
 
 ## 📊 Текущее состояние
 
-- **Статус:** Stage 4 (живое меню, О программе, системная тема, hitbox) — завершён
-- **Коммиты:** `b5d659f` S0 → `ff9a6d2` S1 → `daec6fd` S2 → `adf988a` Fix → `b4fc65f` S3 → `fe4a265` S3.1 → `0a79c65` S4.1 → `d531964` S4.2 → `906a722` S4.3
+- **Статус:** Stage 5 (Mono Files — файловый менеджер) — завершён
+- **Коммиты:** `b5d659f` S0 → `ff9a6d2` S1 → `daec6fd` S2 → `adf988a` Fix → `b4fc65f` S3 → `fe4a265` S3.1 → `0a79c65` S4.1 → `d531964` S4.2 → `906a722` S4.3 → `da40503` S4.4 → `7d947b8` S5.1 → `d4f1eb2` S5.2 → `8adfb09` S5.3 → `4ba6c0e` S5.4+5.5 → `decaa95` S5.6
+
+### 📁 Mono Files (Stage 5)
+- **Модуль:** `MonoFiles/` (страница + VM) + `Services/FileOperationsService` + `MonoFiles/Archives/` + чистая логика `Core/` (MonoPathFormatter, MonoPathMatcher, ConflictResolver, SafePathValidator)
+- **Функции:** навигация (история/вверх/адрес/диски), детали-список (имя/размер/изменён/тип, глифы MDL2), открытие через Windows Launcher, создание папки, переименование, удаление → Корзина (SHFileOperation), копирование/вырезание/вставка, перемещение, прогресс+отмена+конфликты (Overwrite/Skip/KeepBoth/Cancel + «для всех»), поиск (мгновенный фильтр + глубокий рекурсивный 200/6), свойства (рекурсивная статистика)
+- **Архивы:** ZIP/TAR/GZ — встроенный .NET (чтение+создание); RAR/7Z — SharpCompress 1.0 (MIT), только чтение; создание RAR невозможно по лицензии RARLAB (unRAR-ограничение); 7Z-создание отложено (нестабильный API 1.0), изолировано адаптером
+- **Безопасность:** SafePathValidator — Zip Slip (traversal/absolute/drive/prefix), небезопасные записи пропускаются с отчётом; подтверждение удаления; перезапись только по решению пользователя; автозапуск из архивов исключён
+- **Тесты: 68/68** (+28: MonoPathFormatter 10, ConflictResolver 9, SafePathValidator 8, ArchiveRoundtrip 6 — включая реальную Zip Slip-атаку)
+- **Точки входа:** иконка 📁 Файлы в QuickLaunch дока + пункт «Файлы» в меню Mono
 
 ### 🌗 Системная тема и меню (Stage 4)
 - **ThemeService v2**: режим Default = ЖИВОЕ следование системной теме Windows (`UISettings.ColorValuesChanged` → диспетчеризация на UI + дебаунс дублей 500 мс); Default разрешается явно в Light/Dark на корневом элементе — детерминированный живой переключатель
