@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:MonoDesktop.Controls"
+    xmlns:vm="using:MonoDesktop.ViewModels"
     xmlns:design="using:MonoDesktop.Design">
 
   <!-- Плавающий док: акриловая капсула с отступами (Elevation 3 из стиля) -->
@@ -91,6 +92,47 @@
                 VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
+
+        <!-- Полоса открытых окон -->
+        <ItemsControl ItemsSource="{x:Bind ViewModel.Windows, Mode=OneWay}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="6"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:TaskbarWindowItem">
+              <Button
+                  Width="44" Height="34" Padding="0"
+                  Background="Transparent" BorderThickness="0"
+                  AutomationProperties.Name="{x:Bind Title}"
+                  ToolTipService.ToolTip="{x:Bind Title}"
+                  design:HoverScale.Factor="1.06"
+                  Click="OnWindowButtonClick">
+                <Grid Width="36" Height="26" CornerRadius="6"
+                      Background="{ThemeResource MonoSurface3Brush}"
+                      BorderBrush="{ThemeResource MonoHairline1Brush}"
+                      BorderThickness="1">
+                  <TextBlock Text="{x:Bind Initial}" FontSize="12" FontWeight="SemiBold"
+                             Foreground="{ThemeResource MonoText1Brush}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <Rectangle Height="2" Width="18" RadiusX="1" RadiusY="1"
+                             Fill="{ThemeResource MonoAccentBrush}"
+                             VerticalAlignment="Bottom" Margin="0,0,0,2"
+                             Visibility="{x:Bind IndicatorVisibility, Mode=OneWay}"/>
+                </Grid>
+                <Button.ContextFlyout>
+                  <MenuFlyout>
+                    <MenuFlyoutItem Text="Свернуть" Tag="{x:Bind}" Click="OnWindowMinimizeClick"/>
+                    <MenuFlyoutItem Text="Развернуть" Tag="{x:Bind}" Click="OnWindowMaximizeClick"/>
+                    <MenuFlyoutSeparator/>
+                    <MenuFlyoutItem Text="Закрыть" Tag="{x:Bind}" Click="OnWindowCloseClick"/>
+                  </MenuFlyout>
+                </Button.ContextFlyout>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
 
       <!-- Быстрое переключение темы: hitbox = вся видимая пилюля -->

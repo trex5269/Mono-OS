@@ -35,6 +35,8 @@ public partial class App : Application
         services.AddSingleton<ClockService>();
         services.AddSingleton<SystemInfoService>();
         services.AddSingleton<FileOperationsService>();
+        services.AddSingleton<WindowMonitorService>();
+        services.AddSingleton<WindowActionsService>();
 
         // Mono Files
         services.AddSingleton<FilesViewModel>();

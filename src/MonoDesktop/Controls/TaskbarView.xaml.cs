@@ -40,4 +40,42 @@ public sealed partial class TaskbarView : UserControl
     private void OnDesktopClick(object sender, RoutedEventArgs e)
         => WeakReferenceMessenger.Default
             .Send(new MonoDesktop.Messages.ShowDesktopMessage());
+
+    private void OnWindowButtonClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is MonoDesktop.ViewModels.TaskbarWindowItem item)
+        {
+            ViewModel.ActivateOrMinimizeCommand.Execute(item);
+        }
+    }
+
+    private static MonoDesktop.ViewModels.TaskbarWindowItem? WindowItemFromTag(object sender)
+        => (sender as FrameworkElement)?.Tag as MonoDesktop.ViewModels.TaskbarWindowItem;
+
+    private void OnWindowMinimizeClick(object sender, RoutedEventArgs e)
+    {
+        var item = WindowItemFromTag(sender);
+        if (item is not null)
+        {
+            ViewModel.MinimizeWindowCommand.Execute(item);
+        }
+    }
+
+    private void OnWindowMaximizeClick(object sender, RoutedEventArgs e)
+    {
+        var item = WindowItemFromTag(sender);
+        if (item is not null)
+        {
+            ViewModel.MaximizeWindowCommand.Execute(item);
+        }
+    }
+
+    private void OnWindowCloseClick(object sender, RoutedEventArgs e)
+    {
+        var item = WindowItemFromTag(sender);
+        if (item is not null)
+        {
+            ViewModel.CloseWindowCommand.Execute(item);
+        }
+    }
 }
