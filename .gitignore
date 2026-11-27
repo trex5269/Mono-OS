@@ -1,0 +1,49 @@
+# Build artifacts
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+bld/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+
+# NuGet
+*.nupkg
+**/packages/*
+!**/packages/build/
+*.nuget.props
+*.nuget.targets
+project.lock.json
+
+# MSBuild / publishing
+*.pubxml.user
+publish/
+AppPackages/
+
+# XAML hot reload & temp files
+*.log
+*.tlog
+*.tmp
+temp_*.txt
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Test results
+[Tt]est[Rr]esult*/
+TestResults/
