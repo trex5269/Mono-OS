@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
@@ -31,4 +32,8 @@ public sealed partial class TaskbarView : UserControl
         // Меню закрывается автоматически при нажатии пункта.
         new AboutWindow().Activate();
     }
+
+    private void OnFilesClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default
+            .Send(new MonoDesktop.Messages.OpenMonoFilesMessage());
 }

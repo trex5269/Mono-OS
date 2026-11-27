@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using MonoDesktop.MonoFiles.ViewModels;
 using MonoDesktop.Models;
 using MonoDesktop.Services;
 using MonoDesktop.ViewModels;
@@ -31,6 +32,10 @@ public partial class App : Application
         services.AddSingleton<ThemeService>(_ => new ThemeService());
         services.AddSingleton<ClockService>();
         services.AddSingleton<SystemInfoService>();
+        services.AddSingleton<FileOperationsService>();
+
+        // Mono Files
+        services.AddSingleton<FilesViewModel>();
 
         // ViewModels
         services.AddSingleton<DesktopViewModel>();

@@ -43,6 +43,11 @@ public sealed partial class ShellWindow : Window
         WeakReferenceMessenger.Default.Register<ToggleFullScreenRequest>(
             this, (recipient, _) => ((ShellWindow)recipient).ToggleFullScreen());
 
+        // Mono Files открывается в рабочей области (Frame) по запросу дока/меню.
+        WeakReferenceMessenger.Default.Register<OpenMonoFilesMessage>(
+            this, (recipient, _) => ((ShellWindow)recipient).ContentFrame
+                .Navigate(typeof(MonoFiles.Pages.MonoFilesPage)));
+
         // Сообщаем панели задач исходное состояние (запускаемся в полном экране).
         WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
 

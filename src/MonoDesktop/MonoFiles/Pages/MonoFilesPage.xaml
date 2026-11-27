@@ -1,0 +1,138 @@
+<Page
+    x:Class="MonoDesktop.MonoFiles.Pages.MonoFilesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:MonoDesktop.MonoFiles.Models"
+    Background="{ThemeResource MonoBg2Brush}">
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- Тулбар -->
+    <Border
+        Grid.Row="0"
+        Background="{ThemeResource MonoSurface1Brush}"
+        BorderBrush="{ThemeResource MonoHairline1Brush}"
+        BorderThickness="0,0,0,1"
+        Padding="12,8">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Width="36" Height="36" Padding="0"
+                Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Назад"
+                Command="{x:Bind ViewModel.BackCommand}">
+          <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                     Foreground="{ThemeResource MonoText1Brush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Button>
+        <Button Width="36" Height="36" Padding="0"
+                Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Вверх"
+                Command="{x:Bind ViewModel.UpCommand}">
+          <TextBlock Text="&#xE74A;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                     Foreground="{ThemeResource MonoText1Brush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Button>
+        <Button Width="36" Height="36" Padding="0"
+                Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Обновить"
+                Command="{x:Bind ViewModel.RefreshCommand}">
+          <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                     Foreground="{ThemeResource MonoText1Brush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Button>
+
+        <TextBox
+            x:Name="AddressBox"
+            Width="460"
+            Height="36"
+            Text="{x:Bind ViewModel.CurrentPath, Mode=OneWay}"
+            KeyDown="OnAddressKeyDown"
+            FontSize="13"/>
+      </StackPanel>
+    </Border>
+
+    <!-- Заголовки колонок -->
+    <Grid
+        Grid.Row="1"
+        ColumnSpacing="16"
+        Padding="20,8,20,8"
+        Background="{ThemeResource MonoSurface1Brush}"
+        BorderBrush="{ThemeResource MonoHairline1Brush}"
+        BorderThickness="0,0,0,1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="44"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="110"/>
+        <ColumnDefinition Width="150"/>
+        <ColumnDefinition Width="170"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock Grid.Column="1" Text="Имя" Style="{StaticResource MonoLabel}"/>
+      <TextBlock Grid.Column="2" Text="Размер" Style="{StaticResource MonoLabel}"/>
+      <TextBlock Grid.Column="3" Text="Изменён" Style="{StaticResource MonoLabel}"/>
+      <TextBlock Grid.Column="4" Text="Тип" Style="{StaticResource MonoLabel}"/>
+    </Grid>
+
+    <!-- Список -->
+    <ListView
+        x:Name="EntriesList"
+        Grid.Row="2"
+        Padding="12,4"
+        SelectionMode="Single"
+        IsDoubleTapEnabled="True"
+        DoubleTapped="OnEntryDoubleTapped"
+        SelectionChanged="OnEntrySelectionChanged"
+        ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}">
+      <ListView.ItemTemplate>
+        <DataTemplate x:DataType="models:FileSystemEntry">
+          <Grid ColumnSpacing="16" Height="34">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="28"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="110"/>
+              <ColumnDefinition Width="150"/>
+              <ColumnDefinition Width="170"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0"
+                       Text="{x:Bind Glyph}"
+                       FontFamily="Segoe MDL2 Assets" FontSize="15"
+                       Foreground="{ThemeResource MonoAccentBrush}"
+                       HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{x:Bind Name}"
+                       Style="{StaticResource MonoBody}"
+                       Foreground="{ThemeResource MonoText1Brush}"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="{x:Bind SizeText}"
+                       Style="{StaticResource MonoCaption}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"/>
+            <TextBlock Grid.Column="3" Text="{x:Bind ModifiedText}"
+                       Style="{StaticResource MonoCaption}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"/>
+            <TextBlock Grid.Column="4" Text="{x:Bind TypeDescription}"
+                       Style="{StaticResource MonoCaption}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"/>
+          </Grid>
+        </DataTemplate>
+      </ListView.ItemTemplate>
+    </ListView>
+
+    <!-- Строка состояния -->
+    <Border
+        Grid.Row="3"
+        Background="{ThemeResource MonoSurface1Brush}"
+        BorderBrush="{ThemeResource MonoHairline1Brush}"
+        BorderThickness="0,1,0,0"
+        Padding="20,6">
+      <TextBlock
+          Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+          Style="{StaticResource MonoCaption}"/>
+    </Border>
+  </Grid>
+</Page>

@@ -51,14 +51,45 @@
                 Text="{x:Bind ViewModel.FullScreenMenuText, Mode=OneWay}"
                 Command="{x:Bind ViewModel.ToggleFullScreenCommand}"/>
             <MenuFlyoutSeparator/>
+            <MenuFlyoutItem Text="Файлы" Click="OnFilesClick"/>
             <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
             <MenuFlyoutItem Text="Настройки — скоро" IsEnabled="False"/>
           </MenuFlyout>
         </Button.Flyout>
       </Button>
 
-      <!-- QuickLaunch: зарезервировано под иконки приложений -->
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4"/>
+      <!-- QuickLaunch: Mono Files -->
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+        <Button
+            Background="Transparent"
+            BorderThickness="0"
+            Padding="6"
+            AutomationProperties.Name="Файлы"
+            design:HoverScale.Factor="1.08"
+            Click="OnFilesClick">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Border
+                Width="28" Height="28"
+                CornerRadius="{StaticResource MonoRadiusS}"
+                Background="{ThemeResource MonoSurface3Brush}"
+                BorderBrush="{ThemeResource MonoHairline1Brush}"
+                BorderThickness="1">
+              <TextBlock
+                  Text="&#xE8B7;"
+                  FontFamily="Segoe MDL2 Assets"
+                  FontSize="14"
+                  Foreground="{ThemeResource MonoText1Brush}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock
+                Text="Файлы"
+                FontSize="13"
+                Foreground="{ThemeResource MonoText2Brush}"
+                VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </StackPanel>
 
       <!-- Быстрое переключение темы: hitbox = вся видимая пилюля -->
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
