@@ -125,12 +125,22 @@ MonoOS/
 
 ## 📊 Текущее состояние
 
-- **Статус:** Этап 1 (каркас рабочего стола) — реализован
-- **Коммиты:** `b5d659f` — Этап 0 (стабилизация фундамента)
-- **Структура оболочки:** ShellWindow (полноэкранный режим, F11) → Frame → DesktopPage (рабочая область: зоны иконок/виджетов) + TaskbarView (панель задач: старт-меню плейсхолдер, переключатель темы, часы)
-- **Сборка:** ✅ 0 ошибок, 0 предупреждений (dotnet build -p:Platform=x64)
-- **Запуск:** ✅ Полноэкранное окно, живые часы (синхрон с системным временем), тема Light/Dark работает и сохраняется в реестре (HKCU\Software\MonoOS)
-- **Следующие шаги:** DI-контейнер, тесты xUnit, виджет часов на рабочем столе, живые обои
+- **Статус:** Stage 2 (дизайн-система Mono) — завершён
+- **Коммиты:** `b5d659f` Stage 0 → `ff9a6d2` Stage 1 → Stage 2 (дизайн-система)
+
+### 🎨 Дизайн-система (Stage 2)
+- **Концепция:** белый минимализм, строгий монохромный UI, цвет — только в Aura-обоях и статусах
+- **`Design/Tokens.xaml`** — палитры Light/Dark (Bg1-2, Surface1-3, Text1-3, Hairline1-2), монохромный акцент + системное переопределение Fluent-акцента (AccentFillColor*, SystemAccent*, ToggleSwitch*), радиусы (S8/M12/L16/XL20/Pill), отступы, Aura-градиенты
+- **`Design/Typography.xaml`** — шкала MonoDisplay(64)/TitleL(36)/Title(28)/Subtitle(20)/BodyL(16)/Body(14)/Caption(12)/Label(11)
+- **`Design/Styles.Cards.xaml`** — карточки E2, плоские E0, док E3 + attached-тени (`Design/Shadow.cs`, ThemeShadow, приёмник — обои)
+- **`Design/Animations.cs`** — вход виджетов (composition, GPU, кривая 0.2/0.8/0.2/1, 350 мс, каскад через EntranceDelay)
+- **Плавающий док** — акриловая капсула (InAppBackdrop, XL-радиус, margin 12/14), circular-чип Mono
+- **`Controls/WallpaperView`** — Aura-обои: базовый градиент + 3 «дышащих» RadialGradient-пятна (14–22 c, GPU); оригиналы-референсы — `Assets/Wallpapers/`
+- **Проверки:** обе темы (Dark/Light) — запуск, тумблер, часы, все элементы; сборка 0 ошибок/0 предупреждений
+
+### 🏗 Оболочка (Stage 1)
+- ShellWindow (полноэкранный режим, F11) → Frame → DesktopPage + TaskbarView (док)
+- Без регрессий: часы/дата, переключение тем (реестр HKCU\Software\MonoOS), F11, меню Mono
 
 ---
 

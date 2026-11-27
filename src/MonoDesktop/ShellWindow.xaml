@@ -4,14 +4,27 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:MonoDesktop.Controls">
 
-  <Grid x:Name="RootGrid" Background="{ThemeResource MonoBackgroundBrush}">
+  <Grid x:Name="RootGrid">
     <Grid.RowDefinitions>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
+    <!-- Обои Aura: фон всего окна и приёмник мягких теней -->
+    <controls:WallpaperView x:Name="Wallpaper" Grid.Row="0" Grid.RowSpan="2"/>
+
     <!-- Рабочая область (страницы навигации) -->
-    <Frame x:Name="ContentFrame" Grid.Row="0"/>
+    <Frame x:Name="ContentFrame" Grid.Row="0">
+      <Frame.ContentTransitions>
+        <TransitionCollection>
+          <NavigationThemeTransition>
+            <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+              <EntranceNavigationTransitionInfo/>
+            </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+          </NavigationThemeTransition>
+        </TransitionCollection>
+      </Frame.ContentTransitions>
+    </Frame>
 
     <!-- Панель задач -->
     <controls:TaskbarView Grid.Row="1"/>

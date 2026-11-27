@@ -1,0 +1,36 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:design="using:MonoDesktop.Design">
+
+    <!-- ================================================================
+         MONO OS — CARDS & PANELS
+         Система высот (elevation): E1 панели, E2 карточки, E3 оверлеи.
+         ================================================================ -->
+
+    <!-- E2: базовая карточка (виджеты) -->
+    <Style x:Key="MonoCardBase" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource MonoSurface2Brush}"/>
+        <Setter Property="BorderBrush" Value="{ThemeResource MonoHairline1Brush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource MonoRadiusL}"/>
+        <Setter Property="Padding" Value="24"/>
+        <Setter Property="design:Shadow.Elevation" Value="2"/>
+    </Style>
+
+    <!-- Плоская карточка без тени (вложенные поверхности) -->
+    <Style x:Key="MonoCardFlat" TargetType="Border" BasedOn="{StaticResource MonoCardBase}">
+        <Setter Property="Background" Value="{ThemeResource MonoSurface1Brush}"/>
+        <Setter Property="design:Shadow.Elevation" Value="0"/>
+    </Style>
+
+    <!-- E3: плавающий док (акриловая капсула) -->
+    <Style x:Key="MonoDockPanel" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource MonoAcrylicDockBrush}"/>
+        <Setter Property="BorderBrush" Value="{ThemeResource MonoHairline1Brush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource MonoRadiusXL}"/>
+        <Setter Property="Padding" Value="18,10"/>
+        <Setter Property="design:Shadow.Elevation" Value="3"/>
+    </Style>
+</ResourceDictionary>

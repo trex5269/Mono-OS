@@ -22,6 +22,9 @@ public sealed partial class ShellWindow : Window
 
         Title = "Mono OS";
 
+        // Обои — приёмник мягких теней карточек и дока.
+        Design.Shadow.RegisterReceiver(Wallpaper);
+
         // Тема читается из реестра и применяется к корню окна ДО навигации:
         // страницы при инициализации уже должны видеть сохранённую тему.
         App.ThemeServiceInstance.Initialize(themeRoot: RootGrid);
@@ -34,7 +37,11 @@ public sealed partial class ShellWindow : Window
         WeakReferenceMessenger.Default.Register<ExitFullScreenRequest>(
             this, (recipient, _) => ((ShellWindow)recipient).ExitFullScreen());
 
-        Closed += (_, _) => WeakReferenceMessenger.Default.UnregisterAll(this);
+        Closed += (_, _) =>
+        {
+            Design.Shadow.UnregisterReceiver(Wallpaper);
+            WeakReferenceMessenger.Default.UnregisterAll(this);
+        };
     }
 
     private void OnFullscreenAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
