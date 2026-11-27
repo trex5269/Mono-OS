@@ -1,0 +1,23 @@
+<Window
+    x:Class="MonoDesktop.ShellWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:MonoDesktop.Controls">
+
+  <Grid x:Name="RootGrid" Background="{ThemeResource MonoBackgroundBrush}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- Рабочая область (страницы навигации) -->
+    <Frame x:Name="ContentFrame" Grid.Row="0"/>
+
+    <!-- Панель задач -->
+    <controls:TaskbarView Grid.Row="1"/>
+
+    <Grid.KeyboardAccelerators>
+      <KeyboardAccelerator Key="F11" Modifiers="None" Invoked="OnFullscreenAccelerator"/>
+    </Grid.KeyboardAccelerators>
+  </Grid>
+</Window>

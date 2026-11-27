@@ -1,0 +1,71 @@
+using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
+using MonoDesktop.Messages;
+using MonoDesktop.Pages;
+using MonoDesktop.Services;
+
+namespace MonoDesktop;
+
+/// <summary>
+/// Главное окно оболочки: рабочая область + панель задач.
+/// Запускается в полноэкранном режиме; F11 или пункт меню «Mono» переключают режим.
+/// </summary>
+public sealed partial class ShellWindow : Window
+{
+    private OverlappedPresenter? _overlappedPresenter;
+
+    public ShellWindow()
+    {
+        InitializeComponent();
+
+        Title = "Mono OS";
+
+        // Тема читается из реестра и применяется к корню окна ДО навигации:
+        // страницы при инициализации уже должны видеть сохранённую тему.
+        App.ThemeServiceInstance.Initialize(themeRoot: RootGrid);
+
+        ContentFrame.Navigate(typeof(DesktopPage));
+
+        _overlappedPresenter = AppWindow.Presenter as OverlappedPresenter;
+        AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+
+        WeakReferenceMessenger.Default.Register<ExitFullScreenRequest>(
+            this, (recipient, _) => ((ShellWindow)recipient).ExitFullScreen());
+
+        Closed += (_, _) => WeakReferenceMessenger.Default.UnregisterAll(this);
+    }
+
+    private void OnFullscreenAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+        {
+            ExitFullScreen();
+        }
+        else
+        {
+            EnterFullScreen();
+        }
+
+        args.Handled = true;
+    }
+
+    private void EnterFullScreen()
+    {
+        if (AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen)
+        {
+            AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+        }
+    }
+
+    private void ExitFullScreen()
+    {
+        if (AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen && _overlappedPresenter is not null)
+        {
+            _overlappedPresenter.SetBorderAndTitleBar(true, true);
+            AppWindow.SetPresenter(_overlappedPresenter);
+            _overlappedPresenter.Maximize();
+        }
+    }
+}

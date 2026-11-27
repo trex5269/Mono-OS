@@ -15,6 +15,10 @@
            при смене RequestedTheme корневого элемента -->
       <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+          <LinearGradientBrush x:Key="MonoWallpaperBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#DCEAFE" Offset="0"/>
+            <GradientStop Color="#F5F5F5" Offset="1"/>
+          </LinearGradientBrush>
           <SolidColorBrush x:Key="MonoBackgroundBrush" Color="#F5F5F5" />
           <SolidColorBrush x:Key="MonoSurfaceBrush" Color="#FFFFFF" />
           <SolidColorBrush x:Key="MonoForegroundBrush" Color="#1A1A1A" />
@@ -26,6 +30,10 @@
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
+          <LinearGradientBrush x:Key="MonoWallpaperBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#0B1220" Offset="0"/>
+            <GradientStop Color="#111827" Offset="1"/>
+          </LinearGradientBrush>
           <SolidColorBrush x:Key="MonoBackgroundBrush" Color="#111827" />
           <SolidColorBrush x:Key="MonoSurfaceBrush" Color="#1F2937" />
           <SolidColorBrush x:Key="MonoForegroundBrush" Color="#F9FAFB" />
