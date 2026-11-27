@@ -118,6 +118,136 @@ public sealed class FileOperationsService
         }
     }
 
+    // ================== Статистика и поиск ==================
+
+    /// <summary>Статистика элемента для окна свойств (папки считаются рекурсивно).</summary>
+    public sealed record EntryStatistics(
+        long TotalBytes, int FileCount, int FolderCount);
+
+    /// <summary>Рекурсивная статистика папки/файла (UI-поток не занимает).</summary>
+    public Task<EntryStatistics> GetStatisticsAsync(string path, CancellationToken cancellationToken = default)
+        => Task.Run(() =>
+        {
+            long bytes = 0;
+            var files = 0;
+            var folders = 0;
+
+            if (File.Exists(path))
+            {
+                files = 1;
+                bytes = new FileInfo(path).Length;
+                return new EntryStatistics(bytes, files, folders);
+            }
+
+            if (!Directory.Exists(path))
+            {
+                return new EntryStatistics(0, 0, 0);
+            }
+
+            folders = 1;
+            foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    files++;
+                    bytes += new FileInfo(file).Length;
+                }
+                catch
+                {
+                    // недоступный файл пропускаем
+                }
+            }
+
+            foreach (var directory in Directory.EnumerateDirectories(path))
+            {
+                folders++;
+                _ = directory;
+            }
+
+            return new EntryStatistics(bytes, files, folders);
+        }, cancellationToken);
+
+    /// <summary>
+    /// Рекурсивный поиск по имени с жёсткими лимитами (глубина ≤ 6, ≤ 200 результатов).
+    /// Возвращает готовые элементы отображения.
+    /// </summary>
+    public Task<IReadOnlyList<FileSystemEntry>> SearchRecursiveAsync(
+        string rootPath, string query, CancellationToken cancellationToken = default)
+        => Task.Run(() =>
+        {
+            const int maxResults = 200;
+            const int maxDepth = 6;
+
+            var results = new List<FileSystemEntry>();
+
+            void Search(string directory, int depth)
+            {
+                if (results.Count >= maxResults || depth > maxDepth)
+                {
+                    return;
+                }
+
+                IEnumerable<FileSystemInfo> items;
+                try
+                {
+                    items = new DirectoryInfo(directory).EnumerateFileSystemInfos();
+                }
+                catch
+                {
+                    return; // недоступная папка — пропускаем ветку
+                }
+
+                foreach (var item in items)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    try
+                    {
+                        var isFolder = item is DirectoryInfo;
+                        if (MonoPathMatcher.Matches(item.Name, query))
+                        {
+                            long size = 0;
+                            if (item is FileInfo file)
+                            {
+                                size = file.Length;
+                            }
+
+                            results.Add(new FileSystemEntry
+                            {
+                                FullPath = item.FullName,
+                                Name = item.Name,
+                                IsFolder = isFolder,
+                                SizeBytes = size,
+                                Modified = item.LastWriteTime,
+                                TypeDescription = MonoPathFormatter.FormatFileType(item.Name, isFolder),
+                                SizeText = isFolder ? "—" : MonoPathFormatter.FormatSize(size),
+                                ModifiedText = MonoPathFormatter.FormatFileDateTime(item.LastWriteTime),
+                                Glyph = isFolder ? "\uE8B7" : "\uE7C3",
+                            });
+
+                            if (results.Count >= maxResults)
+                            {
+                                return;
+                            }
+                        }
+
+                        if (isFolder)
+                        {
+                            Search(item.FullName, depth + 1);
+                        }
+                    }
+                    catch
+                    {
+                        // недоступный элемент — пропускаем
+                    }
+                }
+            }
+
+            Search(rootPath, depth: 1);
+            return (IReadOnlyList<FileSystemEntry>)results;
+        }, cancellationToken);
+
     // ================== Копирование / перемещение / удаление ==================
 
     /// <summary>

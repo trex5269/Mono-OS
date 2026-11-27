@@ -53,6 +53,33 @@
             Text="{x:Bind ViewModel.CurrentPath, Mode=OneWay}"
             KeyDown="OnAddressKeyDown"
             FontSize="13"/>
+
+        <TextBox
+            x:Name="SearchBox"
+            Width="180"
+            Height="36"
+            PlaceholderText="Поиск по имени…"
+            Text="{x:Bind ViewModel.SearchText, Mode=TwoWay}"
+            TextChanged="OnSearchTextChanged"
+            FontSize="13"/>
+        <Button Width="36" Height="36" Padding="0"
+                Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Искать в подпапках"
+                ToolTipService.ToolTip="Искать в подпапках"
+                Command="{x:Bind ViewModel.DeepSearchCommand}">
+          <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                     Foreground="{ThemeResource MonoText1Brush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Button>
+        <Button Width="36" Height="36" Padding="0"
+                Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Свойства"
+                ToolTipService.ToolTip="Свойства"
+                Click="OnPropertiesClick">
+          <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                     Foreground="{ThemeResource MonoText1Brush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Button>
       </StackPanel>
     </Border>
 

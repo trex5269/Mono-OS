@@ -1,13 +1,10 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 
 namespace MonoDesktop.Core;
 
-/// <summary>
-/// Чистое форматирование файловых величин (размеры, даты, типы) — без WinUI,
-/// покрывается unit-тестами. Культура передаётся явно; null = CurrentCulture.
-/// </summary>
+/// <summary>Чистое форматирование файловых величин (размеры, даты, типы) — без WinUI,
+/// покрывается unit-тестами. Культура передаётся явно; null = CurrentCulture.</summary>
 public static class MonoPathFormatter
 {
     private static readonly string[] SizeUnits = { "Б", "КБ", "МБ", "ГБ", "ТБ" };
@@ -56,7 +53,8 @@ public static class MonoPathFormatter
             [".lnk"] = "Ярлык",
         };
 
-    /// <summary>Человекочитаемый размер: «512 Б», «245 КБ», «1,5 МБ».</summary>
+    /// <summary>Человекочитаемый размер: «512 Б», «245 КБ», «1,5 МБ».
+    /// Целые значения — без десятых (2 ГБ), дробные — с десятыми (1,5 МБ).</summary>
     public static string FormatSize(long bytes, CultureInfo? culture = null)
     {
         culture ??= CultureInfo.CurrentCulture;
@@ -74,7 +72,6 @@ public static class MonoPathFormatter
             unit++;
         }
 
-        // Целые значения — без десятых (2 ГБ), дробные — с десятыми (1,5 МБ).
         var format = value == Math.Floor(value) ? "0" : "0.0";
         return value.ToString(format, culture) + " " + SizeUnits[unit];
     }

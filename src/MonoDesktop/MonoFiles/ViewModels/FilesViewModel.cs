@@ -14,6 +14,7 @@ public partial class FilesViewModel : ObservableObject
 {
     private readonly FileOperationsService _fileOperations;
     private readonly Stack<string> _backHistory = new();
+    private List<FileSystemEntry> _allEntries = new();
 
     private IReadOnlyList<string>? _clipboardPaths;
     private bool _clipboardIsCut;
@@ -37,6 +38,10 @@ public partial class FilesViewModel : ObservableObject
     /// <summary>Строка состояния: количество/ошибки/загрузка.</summary>
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
+
+    /// <summary>Поисковый запрос — мгновенный фильтр текущей папки.</summary>
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = string.Empty;
 
     /// <summary>Выделенный элемент.</summary>
     [ObservableProperty]
@@ -119,6 +124,75 @@ public partial class FilesViewModel : ObservableObject
 
     /// <summary>Готовит Back: можно ли вернуться (для состояния кнопки).</summary>
     public bool CanGoBack => _backHistory.Count > 0;
+
+    // ================== Поиск (Stage 5.3) ==================
+
+    partial void OnSearchTextChanged(string value)
+        => ApplyFilter();
+
+    /// <summary>Фильтр текущего списка по подстроке имени (без учёта регистра).</summary>
+    private void ApplyFilter()
+    {
+        var filtered = _allEntries
+            .Where(entry => MonoPathMatcher.Matches(entry.Name, SearchText))
+            .ToList();
+
+        Entries = new ObservableCollection<FileSystemEntry>(filtered);
+        StatusText = SearchText.Length > 0
+            ? $"Совпадений: {filtered.Count} из {_allEntries.Count}"
+            : $"{filtered.Count} элем.";
+    }
+
+    /// <summary>
+    /// Глубокий поиск по подпапкам: лимит 200 результатов, глубина ≤ 6,
+    /// отменяется как обычная операция.
+    /// </summary>
+    [RelayCommand]
+    private async Task DeepSearchAsync()
+    {
+        if (CurrentPath == FileOperationsService.DrivesRoot
+            || string.IsNullOrWhiteSpace(SearchText))
+        {
+            StatusText = "Введите запрос и откройте папку (не список дисков).";
+            return;
+        }
+
+        _operationCts = new CancellationTokenSource();
+        IsOperationActive = true;
+        StatusText = $"Поиск «{SearchText.Trim()}» в подпапках…";
+
+        try
+        {
+            var results = await _fileOperations.SearchRecursiveAsync(
+                CurrentPath, SearchText.Trim(), _operationCts.Token);
+
+            _allEntries = results.ToList();
+            Entries = new ObservableCollection<FileSystemEntry>(results);
+            StatusText = $"Найдено {results.Count} по «{SearchText.Trim()}» (подпапки, лимит 200).";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Поиск отменён.";
+        }
+        finally
+        {
+            IsOperationActive = false;
+            _operationCts.Dispose();
+            _operationCts = null;
+        }
+    }
+
+    /// <summary>Статистика выделенного элемента для окна свойств.</summary>
+    public async System.Threading.Tasks.Task<FileOperationsService.EntryStatistics>
+        GetSelectedStatisticsAsync()
+    {
+        if (SelectedEntry is null)
+        {
+            return new FileOperationsService.EntryStatistics(0, 0, 0);
+        }
+
+        return await _fileOperations.GetStatisticsAsync(SelectedEntry.FullPath);
+    }
 
     // ================== Операции (Stage 5.2) ==================
 
@@ -283,6 +357,8 @@ public partial class FilesViewModel : ObservableObject
             }
 
             CurrentPath = path;
+            _allEntries = items.ToList();
+            SearchText = string.Empty;
             Entries = new ObservableCollection<FileSystemEntry>(items);
             StatusText = $"{items.Count} элем.";
         }

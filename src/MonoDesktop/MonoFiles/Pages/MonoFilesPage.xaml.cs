@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using MonoDesktop.Core;
 using MonoDesktop.MonoFiles.Models;
 using MonoDesktop.MonoFiles.ViewModels;
@@ -37,6 +38,82 @@ public sealed partial class MonoFilesPage : Page
             e.Handled = true;
         }
     }
+
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+        => ViewModel.SearchText = SearchBox.Text;
+
+    /// <summary>Окно свойств: сведения + рекурсивная статистика папки.</summary>
+    private async void OnPropertiesClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedEntry is null)
+        {
+            return;
+        }
+
+        var entry = ViewModel.SelectedEntry;
+        var infoText = new TextBlock
+        {
+            Text = "Вычисление размера…",
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["MonoCaption"],
+        };
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = entry.Name,
+            CloseButtonText = "Закрыть",
+            Content = new StackPanel
+            {
+                Spacing = 8,
+                Children =
+                {
+                    InfoRow("Тип", entry.TypeDescription),
+                    InfoRow("Путь", entry.FullPath),
+                    InfoRow("Размер", entry.IsFolder ? "—" : entry.SizeText),
+                    InfoRow("Изменён", entry.ModifiedText),
+                    infoText,
+                },
+            },
+        };
+
+        // Показываем окно сразу, размер папки досчитываем в фоне.
+        _ = dialog.ShowAsync();
+
+        var stats = await ViewModel.GetSelectedStatisticsAsync();
+        infoText.Text = entry.IsFolder
+            ? $"Содержит: {stats.FileCount} файлов, {stats.FolderCount - 1} папок · всего {MonoPathFormatter.FormatSize(stats.TotalBytes)}"
+            : $"Файлов: {stats.FileCount}";
+    }
+
+    private static FrameworkElement InfoRow(string label, string value)
+        => new Grid
+        {
+            ColumnSpacing = 16,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(120) },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+            Children =
+            {
+                RowLabel(label),
+                RowValue(value),
+            },
+        };
+
+    private static TextBlock RowLabel(string text)
+        => new() { Text = text, Style = (Style)Application.Current.Resources["MonoLabel"] };
+
+    private static TextBlock RowValue(string text)
+        => new()
+        {
+            Text = text,
+            TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["MonoBody"],
+            Foreground = (Brush)Application.Current.Resources["MonoText1Brush"],
+            IsTextSelectionEnabled = true,
+        };
 
     private void OnEntrySelectionChanged(object sender, SelectionChangedEventArgs e)
     {
