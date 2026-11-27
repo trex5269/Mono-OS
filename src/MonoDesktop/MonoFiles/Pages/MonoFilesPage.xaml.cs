@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -29,6 +30,10 @@ public sealed partial class MonoFilesPage : Page
         ViewModel.EnsureLoadedAsync();
         Loaded -= OnLoaded;
     }
+
+    private void OnDesktopClick(object sender, RoutedEventArgs e)
+        => CommunityToolkit.Mvvm.Messaging.WeakReferenceMessenger.Default
+            .Send(new MonoDesktop.Messages.ShowDesktopMessage());
 
     private void OnAddressKeyDown(object sender, KeyRoutedEventArgs e)
     {

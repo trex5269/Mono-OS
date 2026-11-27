@@ -47,6 +47,8 @@
         </StackPanel>
         <Button.Flyout>
           <MenuFlyout>
+            <MenuFlyoutItem Text="Рабочий стол" Click="OnDesktopClick"/>
+            <MenuFlyoutSeparator/>
             <MenuFlyoutItem
                 Text="{x:Bind ViewModel.FullScreenMenuText, Mode=OneWay}"
                 Command="{x:Bind ViewModel.ToggleFullScreenCommand}"/>

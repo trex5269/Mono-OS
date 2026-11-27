@@ -36,4 +36,8 @@ public sealed partial class TaskbarView : UserControl
     private void OnFilesClick(object sender, RoutedEventArgs e)
         => WeakReferenceMessenger.Default
             .Send(new MonoDesktop.Messages.OpenMonoFilesMessage());
+
+    private void OnDesktopClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default
+            .Send(new MonoDesktop.Messages.ShowDesktopMessage());
 }

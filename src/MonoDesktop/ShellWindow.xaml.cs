@@ -48,6 +48,10 @@ public sealed partial class ShellWindow : Window
             this, (recipient, _) => ((ShellWindow)recipient).ContentFrame
                 .Navigate(typeof(MonoFiles.Pages.MonoFilesPage)));
 
+        // «Рабочий стол»: возврат на десктоп-страницу (Esc/F11-стиль навигации).
+        WeakReferenceMessenger.Default.Register<ShowDesktopMessage>(
+            this, (recipient, _) => ((ShellWindow)recipient).GoToDesktop());
+
         // Сообщаем панели задач исходное состояние (запускаемся в полном экране).
         WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
 
@@ -75,6 +79,13 @@ public sealed partial class ShellWindow : Window
             ToggleFullScreen();
             e.Handled = true;
         }
+        else if (e.Key == Windows.System.VirtualKey.Escape
+                 && ContentFrame.CurrentSourcePageType == typeof(MonoFiles.Pages.MonoFilesPage))
+        {
+            // Esc из Mono Files — возврат на рабочий стол.
+            GoToDesktop();
+            e.Handled = true;
+        }
     }
 
     /// <summary>Переключает полноэкранный/оконный режим и уведомляет панель задач.</summary>
@@ -90,6 +101,27 @@ public sealed partial class ShellWindow : Window
         }
 
         WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
+    }
+
+    /// <summary>
+    /// Возврат на рабочий стол: Esc из Mono Files / пункт меню «Рабочий стол».
+    /// </summary>
+    private void GoToDesktop()
+    {
+        var currentPage = ContentFrame.CurrentSourcePageType;
+        if (currentPage == typeof(DesktopPage))
+        {
+            return;
+        }
+
+        if (ContentFrame.CanGoBack)
+        {
+            ContentFrame.GoBack();
+        }
+        else
+        {
+            ContentFrame.Navigate(typeof(DesktopPage));
+        }
     }
 
     private void EnterFullScreen()
