@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using MonoDesktop.MonoFiles.ViewModels;
+using MonoDesktop.MonoFiles.Services;
+using MonoDesktop.MonoFiles.Archives;
 using MonoDesktop.Models;
 using MonoDesktop.Services;
 using MonoDesktop.ViewModels;
@@ -36,6 +38,11 @@ public partial class App : Application
 
         // Mono Files
         services.AddSingleton<FilesViewModel>();
+        services.AddSingleton<ZipAdapter>();
+        services.AddSingleton<TarAdapter>();
+        services.AddSingleton(SharpCompressAdapter.Rar);
+        services.AddSingleton(SharpCompressAdapter.SevenZip);
+        services.AddSingleton<ArchiveService>();
 
         // ViewModels
         services.AddSingleton<DesktopViewModel>();

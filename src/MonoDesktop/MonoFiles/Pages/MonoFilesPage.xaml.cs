@@ -266,4 +266,146 @@ public sealed partial class MonoFilesPage : Page
             _ => new ConflictResponse(ConflictDecision.Cancel, false),
         };
     }
+
+    // ================== Архивы ==================
+
+    private void OnEntryOpenClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedEntry is not null)
+        {
+            ViewModel.OpenCommand.Execute(ViewModel.SelectedEntry);
+        }
+    }
+
+    private async void OnExtractHereClick(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.SelectedIsArchive())
+        {
+            ViewModel.StatusText = "Выделенный элемент — не архив.";
+            return;
+        }
+
+        var archiveName = System.IO.Path.GetFileNameWithoutExtension(
+            ViewModel.SelectedEntry!.FullPath);
+        var target = System.IO.Path.Combine(ViewModel.CurrentPath, archiveName);
+        await ViewModel.ExtractArchiveAsync(target, AskConflictAsync);
+    }
+
+    private async void OnExtractToClick(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.SelectedIsArchive())
+        {
+            ViewModel.StatusText = "Выделенный элемент — не архив.";
+            return;
+        }
+
+        var textBox = new TextBox
+        {
+            Text = System.IO.Path.Combine(ViewModel.CurrentPath,
+                System.IO.Path.GetFileNameWithoutExtension(ViewModel.SelectedEntry!.FullPath)),
+        };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Извлечь в папку",
+            Content = textBox,
+            PrimaryButtonText = "Извлечь",
+            CloseButtonText = "Отмена",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary
+            && !string.IsNullOrWhiteSpace(textBox.Text))
+        {
+            await ViewModel.ExtractArchiveAsync(textBox.Text.Trim(), AskConflictAsync);
+        }
+    }
+
+    private async void OnArchiveContentsClick(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.SelectedIsArchive())
+        {
+            ViewModel.StatusText = "Выделенный элемент — не архив.";
+            return;
+        }
+
+        var entries = await ViewModel.ListArchiveContentsAsync();
+
+        var listPanel = new StackPanel { Spacing = 4 };
+        foreach (var entry in entries.Take(300))
+        {
+            listPanel.Children.Add(new TextBlock
+            {
+                Text = (entry.IsFolder ? "[папка] " : string.Empty)
+                    + entry.EntryPath
+                    + (entry.IsFolder ? string.Empty : " · " + entry.SizeBytes + " Б"),
+                FontSize = 12,
+            });
+        }
+
+        var scroll = new ScrollViewer
+        {
+            Content = listPanel,
+            MaxHeight = 400,
+        };
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Содержимое архива (" + entries.Count + " записей)",
+            Content = scroll,
+            CloseButtonText = "Закрыть",
+        };
+
+        await dialog.ShowAsync();
+    }
+
+    private void OnAddToArchiveClick(object sender, RoutedEventArgs e)
+        => ViewModel.AddClipboardToArchiveAsync();
+
+    private async void OnCompressClick(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedEntry is null)
+        {
+            ViewModel.StatusText = "Сначала выделите файл или папку.";
+            return;
+        }
+
+        var nameBox = new TextBox
+        {
+            Text = System.IO.Path.GetFileNameWithoutExtension(ViewModel.SelectedEntry.Name) + ".zip",
+        };
+        var formatBox = new ComboBox { Width = 140 };
+        foreach (var format in new[] { ".zip", ".7z", ".tar", ".tar.gz" })
+        {
+            formatBox.Items.Add(format);
+        }
+        formatBox.SelectedIndex = 0;
+
+        var stack = new StackPanel { Spacing = 12, Children = { nameBox, formatBox } };
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Упаковать выделенное",
+            Content = stack,
+            PrimaryButtonText = "Создать",
+            CloseButtonText = "Отмена",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+
+        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
+        {
+            var name = nameBox.Text.Trim();
+            var format = (string)formatBox.SelectedItem;
+            var archivePath = System.IO.Path.Combine(ViewModel.CurrentPath, name);
+            if (System.IO.Path.GetExtension(archivePath).ToLowerInvariant() != format
+                && format == ".tar.gz")
+            {
+                archivePath = System.IO.Path.ChangeExtension(archivePath, null) + ".tar.gz";
+            }
+
+            await ViewModel.CompressSelectedAsync(archivePath);
+        }
+    }
 }

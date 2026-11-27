@@ -258,7 +258,7 @@ public sealed class FileOperationsService
         IReadOnlyList<string> sources,
         string targetDirectory,
         ConflictPolicy policy,
-        ConflictCallback? askConflict,
+        Func<ConflictInfo, Task<ConflictResponse?>>? askConflict,
         IProgress<FileOperationProgress>? progress,
         CancellationToken cancellationToken = default)
     {
@@ -271,7 +271,7 @@ public sealed class FileOperationsService
         IReadOnlyList<string> sources,
         string targetDirectory,
         ConflictPolicy policy,
-        ConflictCallback? askConflict,
+        Func<ConflictInfo, Task<ConflictResponse?>>? askConflict,
         IProgress<FileOperationProgress>? progress,
         CancellationToken cancellationToken = default)
     {
@@ -314,7 +314,7 @@ public sealed class FileOperationsService
         string targetDirectory,
         bool move,
         ConflictPolicy policy,
-        ConflictCallback? askConflict,
+        Func<ConflictInfo, Task<ConflictResponse?>>? askConflict,
         IProgress<FileOperationProgress>? progress,
         CancellationToken cancellationToken)
     {

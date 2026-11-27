@@ -4,6 +4,8 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MonoDesktop.Core;
+using MonoDesktop.MonoFiles.Archives;
+using MonoDesktop.MonoFiles.Services;
 using MonoDesktop.MonoFiles.Models;
 using MonoDesktop.Services;
 
@@ -13,6 +15,7 @@ namespace MonoDesktop.MonoFiles.ViewModels;
 public partial class FilesViewModel : ObservableObject
 {
     private readonly FileOperationsService _fileOperations;
+    private readonly ArchiveService _archiveService;
     private readonly Stack<string> _backHistory = new();
     private List<FileSystemEntry> _allEntries = new();
 
@@ -20,9 +23,10 @@ public partial class FilesViewModel : ObservableObject
     private bool _clipboardIsCut;
     private CancellationTokenSource? _operationCts;
 
-    public FilesViewModel(FileOperationsService fileOperations)
+    public FilesViewModel(FileOperationsService fileOperations, ArchiveService archiveService)
     {
         _fileOperations = fileOperations;
+        _archiveService = archiveService;
         Entries = new ObservableCollection<FileSystemEntry>();
         CurrentPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
     }
@@ -281,7 +285,7 @@ public partial class FilesViewModel : ObservableObject
     /// прогресс и отмена — через свойства ViewModel.
     /// </summary>
     public async System.Threading.Tasks.Task PasteAsync(
-        ConflictCallback? askConflict)
+        Func<ConflictInfo, Task<ConflictResponse?>>? askConflict)
     {
         if (_clipboardPaths is null || _clipboardPaths.Count == 0)
         {
@@ -342,6 +346,165 @@ public partial class FilesViewModel : ObservableObject
     /// <summary>Отмена текущей операции.</summary>
     public void CancelOperation()
         => _operationCts?.Cancel();
+
+    // ================== Архивы (Stage 5.4/5.5) ==================
+
+    /// <summary>Является ли выделенный элемент поддерживаемым архивом.</summary>
+    public bool SelectedIsArchive()
+    {
+        if (SelectedEntry is null)
+        {
+            return false;
+        }
+
+        var extension = Path.GetExtension(SelectedEntry.FullPath);
+        return _archiveService.CanRead(extension)
+               && ArchiveService.ReadableExtensions.Contains(
+                   extension, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Содержимое архива (для диалога просмотра).</summary>
+    public async System.Threading.Tasks.Task<IReadOnlyList<ArchiveEntryInfo>>
+        ListArchiveContentsAsync()
+    {
+        if (SelectedEntry is null)
+        {
+            return Array.Empty<ArchiveEntryInfo>();
+        }
+
+        return await _archiveService.ListAsync(SelectedEntry.FullPath);
+    }
+
+    /// <summary>Извлечь выделенный архив в targetDirectory (прогресс/отмена/конфликты).</summary>
+    public async System.Threading.Tasks.Task ExtractArchiveAsync(
+        string targetDirectory,
+        Func<ConflictInfo, Task<ConflictResponse?>>? askConflict)
+    {
+        if (SelectedEntry is null)
+        {
+            return;
+        }
+
+        _operationCts = new CancellationTokenSource();
+        IsOperationActive = true;
+        OperationPercent = 0;
+
+        var progress = new Progress<FileOperationProgress>(p =>
+        {
+            OperationPercent = p.Percent;
+            StatusText = $"Извлечение: {p.CurrentItem}";
+        });
+
+        try
+        {
+            var result = await _archiveService.ExtractAsync(
+                SelectedEntry.FullPath, targetDirectory,
+                entriesToExtract: null, askConflict, progress, _operationCts.Token);
+
+            StatusText = result.SkippedUnsafePaths.Count > 0
+                ? $"Извлечено {result.ExtractedCount}; пропущено небезопасных путей: {result.SkippedUnsafePaths.Count}"
+                : $"Извлечено {result.ExtractedCount} в {targetDirectory}";
+
+            await RefreshAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Извлечение отменено.";
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка извлечения: {ex.Message}";
+        }
+        finally
+        {
+            IsOperationActive = false;
+            _operationCts.Dispose();
+            _operationCts = null;
+        }
+    }
+
+    /// <summary>
+    /// Добавить файлы из буфера Mono Files в выделенный архив
+    /// (только форматы с поддержкой добавления, например ZIP).
+    /// </summary>
+    public async System.Threading.Tasks.Task AddClipboardToArchiveAsync()
+    {
+        if (!SelectedIsArchive())
+        {
+            StatusText = "Выделенный элемент — не архив.";
+            return;
+        }
+
+        if (_clipboardPaths is null || _clipboardPaths.Count == 0)
+        {
+            StatusText = "Буфер Mono Files пуст — скопируйте файлы сначала.";
+            return;
+        }
+
+        try
+        {
+            await _archiveService.AddToArchiveAsync(
+                SelectedEntry!.FullPath, _clipboardPaths, null);
+            StatusText = $"Добавлено {_clipboardPaths.Count} в архив.";
+        }
+        catch (NotSupportedException ex)
+        {
+            StatusText = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    /// <summary>Упаковать выделенный элемент в архив (путь включает формат).</summary>
+    public async System.Threading.Tasks.Task CompressSelectedAsync(string archivePath)
+    {
+        if (SelectedEntry is null)
+        {
+            return;
+        }
+
+        _operationCts = new CancellationTokenSource();
+        IsOperationActive = true;
+        OperationPercent = 0;
+
+        var progress = new Progress<FileOperationProgress>(p =>
+        {
+            OperationPercent = p.Percent;
+            StatusText = $"Упаковка: {p.CurrentItem}";
+        });
+
+        try
+        {
+            await _archiveService.CreateAsync(
+                archivePath, new[] { SelectedEntry.FullPath },
+                progress, _operationCts.Token);
+
+            StatusText = $"Создан архив: {archivePath}";
+            await RefreshAsync();
+        }
+        catch (NotSupportedException ex)
+        {
+            StatusText = ex.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Упаковка отменена.";
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка упаковки: {ex.Message}";
+        }
+        finally
+        {
+            IsOperationActive = false;
+            _operationCts.Dispose();
+            _operationCts = null;
+        }
+    }
 
     private async System.Threading.Tasks.Task LoadAsync(string path, bool pushCurrent)
     {

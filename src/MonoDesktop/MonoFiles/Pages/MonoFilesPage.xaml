@@ -135,6 +135,16 @@
           <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="14"
                      Foreground="{ThemeResource MonoDangerBrush}"/>
         </Button>
+        <Button Height="32" Padding="10,4" Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Упаковать"
+                Click="OnCompressClick">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="&#xE8B6;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                       Foreground="{ThemeResource MonoText1Brush}"/>
+            <TextBlock Text="Упаковать" FontSize="12"
+                       Foreground="{ThemeResource MonoText1Brush}"/>
+          </StackPanel>
+        </Button>
       </StackPanel>
     </Border>
 
@@ -148,6 +158,19 @@
         DoubleTapped="OnEntryDoubleTapped"
         SelectionChanged="OnEntrySelectionChanged"
         ItemsSource="{x:Bind ViewModel.Entries, Mode=OneWay}">
+      <ListView.ContextFlyout>
+        <MenuFlyout>
+          <MenuFlyoutItem Text="Открыть" Click="OnEntryOpenClick"/>
+          <MenuFlyoutSeparator/>
+          <MenuFlyoutItem Text="Извлечь здесь" Click="OnExtractHereClick"/>
+          <MenuFlyoutItem Text="Извлечь в…" Click="OnExtractToClick"/>
+          <MenuFlyoutItem Text="Содержимое архива" Click="OnArchiveContentsClick"/>
+          <MenuFlyoutItem Text="Добавить из буфера в архив" Click="OnAddToArchiveClick"/>
+          <MenuFlyoutSeparator/>
+          <MenuFlyoutItem Text="Свойства" Click="OnPropertiesClick"/>
+          <MenuFlyoutItem Text="Удалить" Click="OnDeleteClick"/>
+        </MenuFlyout>
+      </ListView.ContextFlyout>
       <ListView.ItemTemplate>
         <DataTemplate x:DataType="models:FileSystemEntry">
           <Grid ColumnSpacing="16" Height="34">
