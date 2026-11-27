@@ -24,6 +24,14 @@ public partial class TaskbarViewModel : ObservableObject
 
         _themeService.ThemeChanged += (_, theme) => IsDarkTheme = theme == Theme.Dark;
 
+        // Синхронизируем пункт меню с реальным состоянием окна (окно шлёт при смене).
+        WeakReferenceMessenger.Default.Register<FullScreenChangedMessage>(
+            this, (recipient, message) =>
+                ((TaskbarViewModel)recipient).FullScreenMenuText =
+                    message.IsFullScreen
+                        ? "Выйти из полноэкранного режима"
+                        : "Войти в полноэкранный режим");
+
         CurrentTime = "--:--";
         CurrentDate = string.Empty;
     }
@@ -40,6 +48,10 @@ public partial class TaskbarViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsDarkTheme { get; set; }
 
+    /// <summary>Текст пункта меню переключения полноэкранного режима.</summary>
+    [ObservableProperty]
+    public partial string FullScreenMenuText { get; set; } = "Выйти из полноэкранного режима";
+
     /// <summary>Инициализация: положение тумблера темы и запуск таймера часов.</summary>
     public void Initialize(DispatcherQueue dispatcherQueue)
     {
@@ -54,9 +66,10 @@ public partial class TaskbarViewModel : ObservableObject
         _clockTimer.Start();
     }
 
+    /// <summary>Переключить полноэкранный/оконный режим (решает окно, состояние вернётся сообщением).</summary>
     [RelayCommand]
-    private void ExitFullScreen()
-        => WeakReferenceMessenger.Default.Send(new ExitFullScreenRequest());
+    private void ToggleFullScreen()
+        => WeakReferenceMessenger.Default.Send(new ToggleFullScreenRequest());
 
     partial void OnIsDarkThemeChanged(bool value)
     {

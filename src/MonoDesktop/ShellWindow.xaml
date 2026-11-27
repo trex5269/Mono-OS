@@ -28,9 +28,5 @@
 
     <!-- Панель задач -->
     <controls:TaskbarView Grid.Row="1"/>
-
-    <Grid.KeyboardAccelerators>
-      <KeyboardAccelerator Key="F11" Modifiers="None" Invoked="OnFullscreenAccelerator"/>
-    </Grid.KeyboardAccelerators>
   </Grid>
 </Window>

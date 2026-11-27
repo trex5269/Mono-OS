@@ -42,8 +42,8 @@
         <Button.Flyout>
           <MenuFlyout>
             <MenuFlyoutItem
-                Text="Выйти из полноэкранного режима"
-                Command="{x:Bind ViewModel.ExitFullScreenCommand}"/>
+                Text="{x:Bind ViewModel.FullScreenMenuText, Mode=OneWay}"
+                Command="{x:Bind ViewModel.ToggleFullScreenCommand}"/>
             <MenuFlyoutSeparator/>
             <MenuFlyoutItem Text="Настройки — скоро" IsEnabled="False"/>
             <MenuFlyoutItem Text="О программе — скоро" IsEnabled="False"/>

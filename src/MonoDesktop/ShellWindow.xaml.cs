@@ -34,8 +34,16 @@ public sealed partial class ShellWindow : Window
         _overlappedPresenter = AppWindow.Presenter as OverlappedPresenter;
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
 
-        WeakReferenceMessenger.Default.Register<ExitFullScreenRequest>(
-            this, (recipient, _) => ((ShellWindow)recipient).ExitFullScreen());
+        WeakReferenceMessenger.Default.Register<ToggleFullScreenRequest>(
+            this, (recipient, _) => ((ShellWindow)recipient).ToggleFullScreen());
+
+        // Сообщаем панели задач исходное состояние (запускаемся в полном экране).
+        WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
+
+        // F11 без KeyboardAccelerator: у акселераторов WinUI показывает
+        // всплывающую подсказку «F11» при кликах/наведении. Обычный KeyDown
+        // подсказки не создаёт.
+        RootGrid.KeyDown += OnRootGridKeyDown;
 
         Closed += (_, _) =>
         {
@@ -44,9 +52,22 @@ public sealed partial class ShellWindow : Window
         };
     }
 
-    private void OnFullscreenAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    private bool IsFullScreen
+        => AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+
+    private void OnRootGridKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+        if (e.Key == Windows.System.VirtualKey.F11)
+        {
+            ToggleFullScreen();
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Переключает полноэкранный/оконный режим и уведомляет панель задач.</summary>
+    private void ToggleFullScreen()
+    {
+        if (IsFullScreen)
         {
             ExitFullScreen();
         }
@@ -55,12 +76,12 @@ public sealed partial class ShellWindow : Window
             EnterFullScreen();
         }
 
-        args.Handled = true;
+        WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
     }
 
     private void EnterFullScreen()
     {
-        if (AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen)
+        if (!IsFullScreen)
         {
             AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         }
@@ -68,7 +89,7 @@ public sealed partial class ShellWindow : Window
 
     private void ExitFullScreen()
     {
-        if (AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen && _overlappedPresenter is not null)
+        if (IsFullScreen && _overlappedPresenter is not null)
         {
             _overlappedPresenter.SetBorderAndTitleBar(true, true);
             AppWindow.SetPresenter(_overlappedPresenter);
