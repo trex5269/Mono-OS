@@ -12,6 +12,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>MonoDesktop</RootNamespace>
+    <Version>0.1.0</Version>
+    <Company>Mono OS Project</Company>
+    <Copyright>© 2026 Mono OS Project</Copyright>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>

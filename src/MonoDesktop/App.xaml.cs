@@ -30,11 +30,13 @@ public partial class App : Application
         // Сервисы (синглтоны на всё приложение)
         services.AddSingleton<ThemeService>(_ => new ThemeService());
         services.AddSingleton<ClockService>();
+        services.AddSingleton<SystemInfoService>();
 
         // ViewModels
         services.AddSingleton<DesktopViewModel>();
         services.AddSingleton<TaskbarViewModel>();
         services.AddSingleton<ClockWidgetViewModel>();
+        services.AddSingleton<AboutViewModel>();
 
         return services.BuildServiceProvider();
     }

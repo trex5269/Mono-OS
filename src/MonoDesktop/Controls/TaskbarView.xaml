@@ -51,8 +51,8 @@
                 Text="{x:Bind ViewModel.FullScreenMenuText, Mode=OneWay}"
                 Command="{x:Bind ViewModel.ToggleFullScreenCommand}"/>
             <MenuFlyoutSeparator/>
+            <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
             <MenuFlyoutItem Text="Настройки — скоро" IsEnabled="False"/>
-            <MenuFlyoutItem Text="О программе — скоро" IsEnabled="False"/>
           </MenuFlyout>
         </Button.Flyout>
       </Button>

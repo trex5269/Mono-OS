@@ -25,4 +25,10 @@ public sealed partial class TaskbarView : UserControl
         ViewModel.Initialize();
         Loaded -= OnLoaded;
     }
+
+    private void OnAboutClick(object sender, RoutedEventArgs e)
+    {
+        // Меню закрывается автоматически при нажатии пункта.
+        new AboutWindow().Activate();
+    }
 }

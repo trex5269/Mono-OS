@@ -1,0 +1,77 @@
+<Window
+    x:Class="MonoDesktop.AboutWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Grid x:Name="RootGrid" Background="{ThemeResource MonoBg2Brush}">
+    <Border
+        Style="{StaticResource MonoCardBase}"
+        Width="440"
+        Padding="36,32"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center">
+      <StackPanel Spacing="14">
+
+        <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+          <Border
+              Width="44" Height="44"
+              CornerRadius="{StaticResource MonoRadiusPill}"
+              Background="{ThemeResource MonoAccentBrush}">
+            <TextBlock
+                Text="M"
+                Foreground="{ThemeResource MonoAccentTextBrush}"
+                FontSize="22"
+                FontWeight="Bold"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="MONO OS" Style="{StaticResource MonoLabel}"/>
+            <TextBlock
+                Text="Mono OS"
+                Style="{StaticResource MonoTitleL}"
+                Foreground="{ThemeResource MonoText1Brush}"/>
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock
+            Text="Современная оболочка рабочего стола Windows"
+            Style="{StaticResource MonoCaption}"/>
+
+        <Border Height="1" Background="{ThemeResource MonoHairline1Brush}" Margin="0,10"/>
+
+        <Grid ColumnSpacing="24" RowSpacing="10">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+
+          <TextBlock Grid.Row="0" Grid.Column="0" Text="Версия" Style="{StaticResource MonoCaption}"/>
+          <TextBlock Grid.Row="0" Grid.Column="1" Text="{x:Bind ViewModel.AppVersion}" Style="{StaticResource MonoBody}" Foreground="{ThemeResource MonoText1Brush}"/>
+
+          <TextBlock Grid.Row="1" Grid.Column="0" Text="О системе" Style="{StaticResource MonoCaption}"/>
+          <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.WindowsVersion}" Style="{StaticResource MonoBody}" Foreground="{ThemeResource MonoText1Brush}"/>
+
+          <TextBlock Grid.Row="2" Grid.Column="0" Text="Архитектура" Style="{StaticResource MonoCaption}"/>
+          <TextBlock Grid.Row="2" Grid.Column="1" Text="{x:Bind ViewModel.Architecture}" Style="{StaticResource MonoBody}" Foreground="{ThemeResource MonoText1Brush}"/>
+
+          <TextBlock Grid.Row="3" Grid.Column="0" Text="Авторские права" Style="{StaticResource MonoCaption}"/>
+          <TextBlock Grid.Row="3" Grid.Column="1" Text="{x:Bind ViewModel.Copyright}" Style="{StaticResource MonoBody}" Foreground="{ThemeResource MonoText1Brush}"/>
+        </Grid>
+
+        <Button
+            Content="Закрыть"
+            Padding="24,8"
+            Margin="0,10,0,0"
+            HorizontalAlignment="Right"
+            Click="OnCloseClick"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>
