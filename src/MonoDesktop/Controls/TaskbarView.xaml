@@ -20,7 +20,12 @@
       </Grid.ColumnDefinitions>
 
       <!-- Кнопка Mono (будущий старт-меню) -->
-      <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="8,6">
+      <Button
+          Grid.Column="0"
+          Background="Transparent"
+          BorderThickness="0"
+          Padding="8,6"
+          design:HoverScale.Factor="1.04">
         <StackPanel Orientation="Horizontal" Spacing="10">
           <Border Width="28" Height="28" CornerRadius="{StaticResource MonoRadiusPill}"
                   Background="{ThemeResource MonoAccentBrush}">

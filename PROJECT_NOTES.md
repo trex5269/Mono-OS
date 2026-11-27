@@ -125,22 +125,34 @@ MonoOS/
 
 ## 📊 Текущее состояние
 
-- **Статус:** Stage 2 (дизайн-система Mono) — завершён
-- **Коммиты:** `b5d659f` Stage 0 → `ff9a6d2` Stage 1 → Stage 2 (дизайн-система)
+- **Статус:** Stage 3 (функциональность рабочего стола) — завершён
+- **Коммиты:** `b5d659f` Stage 0 → `ff9a6d2` Stage 1 → `daec6fd` Stage 2 → `adf988a` Fix → `fe4a265` Stage 3.1 → Stage 3
+
+### 🧩 Функциональность (Stage 3)
+- **DI**: `Microsoft.Extensions.DependencyInjection` 10.0.15; ЕДИНСТВЕННАЯ точка доступа — `App.Services` (правило: никаких контейнеров в компонентах); ThemeService, ClockService, ViewModel-и — синглтоны
+- **ClockService**: один таймер 1 с на всё приложение; `MonoTimeFormatter` (`Core/`) — чистое форматирование без WinUI, покрыто тестами
+- **ClockWidget**: большие часы MonoDisplay(64) «HH:mm» + «пятница, 27 ноября» прямо на обоях (правый верх, WidgetsHost); общий ClockService → всегда синхронны с доком
+- **Адаптивная Aura**: позиции пятен — относительные якоря (0.78/0.31, 0.25/0.72, 0.55/0.88), пересчёт на SizeChanged → корректно при любом разрешении и resize
+- **HoverScale** (`Design/`): composition-масштаб из центра (GPU): кнопка Mono ×1.04, карточка ×1.02; 150 мс
+- **Тесты**: `tests/MonoDesktop.Tests` (xUnit), 13 тестов — MonoTimeFormatter (5), ThemeService: реестр (6), смок WinExe-совместимости (2); `dotnet test` зелёный. Совместимость WinExe-ссылки подтверждена (Plan A; Plan B MonoDesktop.Core не понадобился)
+- **Проверки:** обе темы — часы (док+виджет) синхронны с системным временем, тик подтверждён на границе минуты; сборка 0/0
 
 ### 🎨 Дизайн-система (Stage 2)
 - **Концепция:** белый минимализм, строгий монохромный UI, цвет — только в Aura-обоях и статусах
-- **`Design/Tokens.xaml`** — палитры Light/Dark (Bg1-2, Surface1-3, Text1-3, Hairline1-2), монохромный акцент + системное переопределение Fluent-акцента (AccentFillColor*, SystemAccent*, ToggleSwitch*), радиусы (S8/M12/L16/XL20/Pill), отступы, Aura-градиенты
+- **`Design/Tokens.xaml`** — палитры Light/Dark, монохромный акцент + переопределение Fluent-акцента, радиусы, отступы, Aura-градиенты
 - **`Design/Typography.xaml`** — шкала MonoDisplay(64)/TitleL(36)/Title(28)/Subtitle(20)/BodyL(16)/Body(14)/Caption(12)/Label(11)
-- **`Design/Styles.Cards.xaml`** — карточки E2, плоские E0, док E3 + attached-тени (`Design/Shadow.cs`, ThemeShadow, приёмник — обои)
-- **`Design/Animations.cs`** — вход виджетов (composition, GPU, кривая 0.2/0.8/0.2/1, 350 мс, каскад через EntranceDelay)
-- **Плавающий док** — акриловая капсула (InAppBackdrop, XL-радиус, margin 12/14), circular-чип Mono
-- **`Controls/WallpaperView`** — Aura-обои: базовый градиент + 3 «дышащих» RadialGradient-пятна (14–22 c, GPU); оригиналы-референсы — `Assets/Wallpapers/`
-- **Проверки:** обе темы (Dark/Light) — запуск, тумблер, часы, все элементы; сборка 0 ошибок/0 предупреждений
+- **`Design/Styles.Cards.xaml` + Shadow.cs** — elevation E1–E3, ThemeShadow (приёмник — обои)
+- **`Design/Animations.cs`** — вход виджетов (composition, 350 мс, каскад)
+- **Плавающий док** — акриловая капсула XL, чип Mono, тумблер темы, часы
 
-### 🏗 Оболочка (Stage 1)
-- ShellWindow (полноэкранный режим, F11) → Frame → DesktopPage + TaskbarView (док)
-- Без регрессий: часы/дата, переключение тем (реестр HKCU\Software\MonoOS), F11, меню Mono
+### 🏗 Оболочка (Stage 1 + фиксы)
+- ShellWindow (fullscreen, F11 через KeyDown — без бейджа акселератора) → Frame → DesktopPage + TaskbarView
+- Меню Mono: пункт fullscreen — живой toggle (текст синхронен состоянию через FullScreenChangedMessage)
+- Темы: реестр HKCU\Software\MonoOS; без регрессий — часы/дата, F11, меню
+
+### 🧭 Осознанные компромиссы
+- Service Locator (`App.Services`) вместо constructor injection — ограничение XAML-активации WinUI; миграция на фабрики ViewModel — при появлении сложных модулей
+- `IsDarkThemeEffective` вне тестового покрытия (требует живой Application.Current)
 
 ---
 

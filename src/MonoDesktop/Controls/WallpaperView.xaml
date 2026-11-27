@@ -4,26 +4,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!-- Обои Aura: три мягких световых пятна — единственный цветовой акцент Mono OS.
-       Позиции рассчитаны на полноэкранный режим (1920x1080), за пределами окна обрезаются. -->
+       Позиции задаются относительными якорями и пересчитываются при любом
+       размере окна (см. код-бихайнд) — адаптивно к разрешению. -->
   <Grid x:Name="Root">
     <Rectangle Fill="{ThemeResource MonoAuraBaseBrush}"/>
 
-    <Ellipse x:Name="Glow1"
-             Fill="{ThemeResource MonoAuraBlob1Brush}"
-             Width="1000" Height="1000"
-             HorizontalAlignment="Right" VerticalAlignment="Top"
-             Margin="0,-166,-80,0"/>
-
-    <Ellipse x:Name="Glow2"
-             Fill="{ThemeResource MonoAuraBlob2Brush}"
-             Width="820" Height="820"
-             HorizontalAlignment="Left" VerticalAlignment="Bottom"
-             Margin="70,0,0,-118"/>
-
-    <Ellipse x:Name="Glow3"
-             Fill="{ThemeResource MonoAuraBlob3Brush}"
-             Width="900" Height="900"
-             HorizontalAlignment="Left" VerticalAlignment="Bottom"
-             Margin="587,0,0,-331"/>
+    <Ellipse x:Name="Glow1" Fill="{ThemeResource MonoAuraBlob1Brush}" Width="1000" Height="1000"/>
+    <Ellipse x:Name="Glow2" Fill="{ThemeResource MonoAuraBlob2Brush}" Width="820" Height="820"/>
+    <Ellipse x:Name="Glow3" Fill="{ThemeResource MonoAuraBlob3Brush}" Width="900" Height="900"/>
   </Grid>
 </UserControl>
