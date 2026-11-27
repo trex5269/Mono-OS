@@ -9,11 +9,15 @@ using MonoDesktop.Services;
 
 namespace MonoDesktop.MonoFiles.ViewModels;
 
-/// <summary>ViewModel Mono Files: навигация, список, открытие элементов.</summary>
+/// <summary>ViewModel Mono Files: навигация, список, открытие, операции.</summary>
 public partial class FilesViewModel : ObservableObject
 {
     private readonly FileOperationsService _fileOperations;
     private readonly Stack<string> _backHistory = new();
+
+    private IReadOnlyList<string>? _clipboardPaths;
+    private bool _clipboardIsCut;
+    private CancellationTokenSource? _operationCts;
 
     public FilesViewModel(FileOperationsService fileOperations)
     {
@@ -34,9 +38,20 @@ public partial class FilesViewModel : ObservableObject
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
 
-    /// <summary>Выделенный элемент (для будущих операций Stage 5.2+).</summary>
+    /// <summary>Выделенный элемент.</summary>
     [ObservableProperty]
     public partial FileSystemEntry? SelectedEntry { get; set; }
+
+    /// <summary>Выполняется длительная операция (копирование/перемещение).</summary>
+    [ObservableProperty]
+    public partial bool IsOperationActive { get; set; }
+
+    /// <summary>Процент выполнения операции.</summary>
+    [ObservableProperty]
+    public partial double OperationPercent { get; set; }
+
+    /// <summary>Есть что вставить из буфера Mono Files.</summary>
+    public bool HasClipboard => _clipboardPaths is { Count: > 0 };
 
     /// <summary>Загружает начальную папку при первом открытии страницы.</summary>
     public async System.Threading.Tasks.Task EnsureLoadedAsync()
@@ -104,6 +119,155 @@ public partial class FilesViewModel : ObservableObject
 
     /// <summary>Готовит Back: можно ли вернуться (для состояния кнопки).</summary>
     public bool CanGoBack => _backHistory.Count > 0;
+
+    // ================== Операции (Stage 5.2) ==================
+
+    /// <summary>Создание папки (имя собрано на UI).</summary>
+    public async System.Threading.Tasks.Task CreateFolderAsync(string folderName)
+    {
+        try
+        {
+            await _fileOperations.CreateFolderAsync(CurrentPath, folderName);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    /// <summary>Переименование выделенного элемента.</summary>
+    public async System.Threading.Tasks.Task RenameSelectedAsync(string newName)
+    {
+        if (SelectedEntry is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _fileOperations.RenameAsync(SelectedEntry.FullPath, newName);
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    /// <summary>Удаление выделенного в Корзину (подтверждение — на UI).</summary>
+    public async System.Threading.Tasks.Task DeleteSelectedToRecycleBinAsync()
+    {
+        if (SelectedEntry is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _fileOperations.DeleteAsync(
+                new[] { SelectedEntry.FullPath }, toRecycleBin: true);
+            StatusText = $"Удалено в Корзину: {SelectedEntry.Name}";
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    /// <summary>Копировать выделенный в буфер Mono Files.</summary>
+    public void CopySelected()
+    {
+        if (SelectedEntry is null)
+        {
+            return;
+        }
+
+        _clipboardPaths = new[] { SelectedEntry.FullPath };
+        _clipboardIsCut = false;
+        StatusText = $"Скопировано: {SelectedEntry.Name}";
+    }
+
+    /// <summary>Вырезать выделенный в буфер Mono Files.</summary>
+    public void CutSelected()
+    {
+        if (SelectedEntry is null)
+        {
+            return;
+        }
+
+        _clipboardPaths = new[] { SelectedEntry.FullPath };
+        _clipboardIsCut = true;
+        StatusText = $"Вырезано: {SelectedEntry.Name}";
+    }
+
+    /// <summary>
+    /// Вставить из буфера. Конфликты решает пользователь (колбэк из UI),
+    /// прогресс и отмена — через свойства ViewModel.
+    /// </summary>
+    public async System.Threading.Tasks.Task PasteAsync(
+        ConflictCallback? askConflict)
+    {
+        if (_clipboardPaths is null || _clipboardPaths.Count == 0)
+        {
+            return;
+        }
+
+        _operationCts = new CancellationTokenSource();
+        IsOperationActive = true;
+        OperationPercent = 0;
+
+        var progress = new Progress<FileOperationProgress>(p =>
+        {
+            OperationPercent = p.Percent;
+            StatusText = $"Файл: {p.CurrentItem}";
+        });
+
+        try
+        {
+            if (_clipboardIsCut)
+            {
+                await _fileOperations.MoveItemsAsync(
+                    _clipboardPaths, CurrentPath, ConflictPolicy.Ask,
+                    askConflict, progress, _operationCts.Token);
+            }
+            else
+            {
+                await _fileOperations.CopyItemsAsync(
+                    _clipboardPaths, CurrentPath, ConflictPolicy.Ask,
+                    askConflict, progress, _operationCts.Token);
+            }
+
+            StatusText = _clipboardIsCut ? "Перемещено." : "Скопировано.";
+            if (_clipboardIsCut)
+            {
+                _clipboardPaths = null;
+            }
+
+            await RefreshAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Операция отменена.";
+            await RefreshAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка: {ex.Message}";
+            await RefreshAsync();
+        }
+        finally
+        {
+            IsOperationActive = false;
+            _operationCts.Dispose();
+            _operationCts = null;
+        }
+    }
+
+    /// <summary>Отмена текущей операции.</summary>
+    public void CancelOperation()
+        => _operationCts?.Cancel();
 
     private async System.Threading.Tasks.Task LoadAsync(string path, bool pushCurrent)
     {

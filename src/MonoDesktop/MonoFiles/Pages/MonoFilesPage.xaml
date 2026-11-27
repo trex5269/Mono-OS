@@ -13,7 +13,7 @@
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
-    <!-- Тулбар -->
+    <!-- Тулбар: навигация -->
     <Border
         Grid.Row="0"
         Background="{ThemeResource MonoSurface1Brush}"
@@ -48,7 +48,7 @@
 
         <TextBox
             x:Name="AddressBox"
-            Width="460"
+            Width="420"
             Height="36"
             Text="{x:Bind ViewModel.CurrentPath, Mode=OneWay}"
             KeyDown="OnAddressKeyDown"
@@ -56,26 +56,60 @@
       </StackPanel>
     </Border>
 
-    <!-- Заголовки колонок -->
-    <Grid
+    <!-- Тулбар: операции -->
+    <Border
         Grid.Row="1"
-        ColumnSpacing="16"
-        Padding="20,8,20,8"
         Background="{ThemeResource MonoSurface1Brush}"
         BorderBrush="{ThemeResource MonoHairline1Brush}"
-        BorderThickness="0,0,0,1">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="44"/>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="110"/>
-        <ColumnDefinition Width="150"/>
-        <ColumnDefinition Width="170"/>
-      </Grid.ColumnDefinitions>
-      <TextBlock Grid.Column="1" Text="Имя" Style="{StaticResource MonoLabel}"/>
-      <TextBlock Grid.Column="2" Text="Размер" Style="{StaticResource MonoLabel}"/>
-      <TextBlock Grid.Column="3" Text="Изменён" Style="{StaticResource MonoLabel}"/>
-      <TextBlock Grid.Column="4" Text="Тип" Style="{StaticResource MonoLabel}"/>
-    </Grid>
+        BorderThickness="0,0,0,1"
+        Padding="12,6">
+      <StackPanel Orientation="Horizontal" Spacing="4">
+        <Button Height="32" Padding="10,4" Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Новая папка"
+                Click="OnNewFolderClick">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="&#xE8F4;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                       Foreground="{ThemeResource MonoText1Brush}"/>
+            <TextBlock Text="Папка" FontSize="12"
+                       Foreground="{ThemeResource MonoText1Brush}"/>
+          </StackPanel>
+        </Button>
+        <Button Height="32" Padding="10,4" Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Переименовать"
+                Click="OnRenameClick">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="&#xE8AC;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                       Foreground="{ThemeResource MonoText1Brush}"/>
+            <TextBlock Text="Переименовать" FontSize="12"
+                       Foreground="{ThemeResource MonoText1Brush}"/>
+          </StackPanel>
+        </Button>
+        <Button Height="32" Padding="10,4" Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Копировать"
+                Click="OnCopyClick">
+          <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                     Foreground="{ThemeResource MonoText1Brush}"/>
+        </Button>
+        <Button Height="32" Padding="10,4" Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Вырезать"
+                Click="OnCutClick">
+          <TextBlock Text="&#xE8C6;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                     Foreground="{ThemeResource MonoText1Brush}"/>
+        </Button>
+        <Button Height="32" Padding="10,4" Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Вставить"
+                Click="OnPasteClick">
+          <TextBlock Text="&#xE77F;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                     Foreground="{ThemeResource MonoText1Brush}"/>
+        </Button>
+        <Button Height="32" Padding="10,4" Background="Transparent" BorderThickness="0"
+                AutomationProperties.Name="Удалить"
+                Click="OnDeleteClick">
+          <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                     Foreground="{ThemeResource MonoDangerBrush}"/>
+        </Button>
+      </StackPanel>
+    </Border>
 
     <!-- Список -->
     <ListView
@@ -123,16 +157,38 @@
       </ListView.ItemTemplate>
     </ListView>
 
-    <!-- Строка состояния -->
+    <!-- Строка состояния + прогресс -->
     <Border
         Grid.Row="3"
         Background="{ThemeResource MonoSurface1Brush}"
         BorderBrush="{ThemeResource MonoHairline1Brush}"
         BorderThickness="0,1,0,0"
         Padding="20,6">
-      <TextBlock
-          Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
-          Style="{StaticResource MonoCaption}"/>
+      <Grid ColumnSpacing="16">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="220"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock
+            Grid.Column="0"
+            Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
+            Style="{StaticResource MonoCaption}"
+            VerticalAlignment="Center"/>
+        <ProgressBar
+            Grid.Column="1"
+            Value="{x:Bind ViewModel.OperationPercent, Mode=OneWay}"
+            Maximum="100"
+            Visibility="{x:Bind ViewModel.IsOperationActive, Mode=OneWay}"
+            Height="6"
+            VerticalAlignment="Center"/>
+        <Button
+            Grid.Column="2"
+            Content="Отмена"
+            Height="28" Padding="12,2" FontSize="12"
+            Visibility="{x:Bind ViewModel.IsOperationActive, Mode=OneWay}"
+            Click="OnCancelOperationClick"/>
+      </Grid>
     </Border>
   </Grid>
 </Page>

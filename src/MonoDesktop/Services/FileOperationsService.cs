@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -8,6 +9,16 @@ using MonoDesktop.Core;
 using MonoDesktop.MonoFiles.Models;
 
 namespace MonoDesktop.Services;
+
+/// <summary>Прогресс файловой операции (UI-безопасен через IProgress).</summary>
+public sealed record FileOperationProgress(
+    double Percent, string CurrentItem, long ProcessedBytes, long TotalBytes);
+
+/// <summary>Ответ пользователя на конфликт (диалог).</summary>
+public sealed record ConflictResponse(ConflictDecision Decision, bool ApplyToAll);
+
+/// <summary>Задаёт вопрос пользователю при конфликте. null — диалог отклонён.</summary>
+public delegate Task<ConflictResponse?> ConflictCallback(ConflictInfo info);
 
 /// <summary>
 /// Файловые операции Mono Files: листинг дисков/папок, создание, переименование,
@@ -107,6 +118,271 @@ public sealed class FileOperationsService
         }
     }
 
+    // ================== Копирование / перемещение / удаление ==================
+
+    /// <summary>
+    /// Копирует файлы/папки в целевую папку: рекурсивно, с прогрессом,
+    /// отменой и матрицей конфликтов (перезапись только по решению пользователя).
+    /// </summary>
+    public async Task CopyItemsAsync(
+        IReadOnlyList<string> sources,
+        string targetDirectory,
+        ConflictPolicy policy,
+        ConflictCallback? askConflict,
+        IProgress<FileOperationProgress>? progress,
+        CancellationToken cancellationToken = default)
+    {
+        await CopyOrMoveAsync(sources, targetDirectory, move: false,
+            policy, askConflict, progress, cancellationToken);
+    }
+
+    /// <summary>Перемещает файлы/папки (копирование + удаление источника).</summary>
+    public async Task MoveItemsAsync(
+        IReadOnlyList<string> sources,
+        string targetDirectory,
+        ConflictPolicy policy,
+        ConflictCallback? askConflict,
+        IProgress<FileOperationProgress>? progress,
+        CancellationToken cancellationToken = default)
+    {
+        await CopyOrMoveAsync(sources, targetDirectory, move: true,
+            policy, askConflict, progress, cancellationToken);
+    }
+
+    /// <summary>Удаляет в Корзину (пакетно) или безвозвратно.</summary>
+    public Task DeleteAsync(IReadOnlyList<string> paths, bool toRecycleBin, CancellationToken cancellationToken = default)
+        => Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (paths.Count == 0)
+            {
+                return;
+            }
+
+            if (toRecycleBin)
+            {
+                RecycleBin.Delete(paths);
+                return;
+            }
+
+            foreach (var path in paths)
+            {
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, recursive: true);
+                }
+                else if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+        }, cancellationToken);
+
+    private async Task CopyOrMoveAsync(
+        IReadOnlyList<string> sources,
+        string targetDirectory,
+        bool move,
+        ConflictPolicy policy,
+        ConflictCallback? askConflict,
+        IProgress<FileOperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(targetDirectory);
+
+        // 1. Собираем план: файл → относительный путь + размер.
+        var plan = new List<(string Source, string RelativePath, long Bytes)>();
+        foreach (var source in sources)
+        {
+            if (File.Exists(source))
+            {
+                plan.Add((source, Path.GetFileName(source), new FileInfo(source).Length));
+            }
+            else if (Directory.Exists(source))
+            {
+                var rootName = Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar));
+                foreach (var file in Directory.EnumerateFiles(
+                    source, "*", SearchOption.AllDirectories))
+                {
+                    var relative = Path.Combine(rootName,
+                        Path.GetRelativePath(source, file));
+                    plan.Add((file, relative, new FileInfo(file).Length));
+                }
+            }
+        }
+
+        var totalBytes = plan.Sum(p => p.Bytes);
+        long processedBytes = 0;
+        var currentPolicy = policy;
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+        // 2. Копирование с конфликтами и прогрессом.
+        foreach (var (source, relativePath, bytes) in plan)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var target = Path.Combine(targetDirectory, relativePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+
+            if (File.Exists(target))
+            {
+                var decision = ConflictResolver.Decide(currentPolicy,
+                    new ConflictInfo(target, new FileInfo(target).Length, bytes));
+
+                if (decision is null)
+                {
+                    var response = askConflict is not null
+                        ? await askConflict(
+                            new ConflictInfo(target, new FileInfo(target).Length, bytes))
+                        : null;
+
+                    response ??= new ConflictResponse(ConflictDecision.Cancel, false);
+
+                    decision = response.Decision;
+                    currentPolicy = ConflictResolver.Apply(
+                        currentPolicy, response.Decision, response.ApplyToAll);
+                }
+
+                switch (decision)
+                {
+                    case ConflictDecision.Cancel:
+                        linkedCts.Cancel();
+                        break;
+                    case ConflictDecision.Skip:
+                        continue;
+                    case ConflictDecision.KeepBoth:
+                        target = UniquePath(target);
+                        break;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            var fileName = Path.GetFileName(target);
+            progress?.Report(new FileOperationProgress(
+                totalBytes == 0 ? 100 : processedBytes * 100.0 / totalBytes,
+                fileName, processedBytes, totalBytes));
+
+            await CopyFileAsync(source, target, bytes, processedBytes,
+                totalBytes, progress, linkedCts.Token);
+            processedBytes += bytes;
+
+            if (move)
+            {
+                File.Delete(source);
+            }
+        }
+
+        if (move)
+        {
+            // Удаляем опустевшие папки-источники.
+            foreach (var source in sources)
+            {
+                if (Directory.Exists(source))
+                {
+                    Directory.Delete(source, recursive: true);
+                }
+            }
+        }
+
+        progress?.Report(new FileOperationProgress(100, string.Empty, totalBytes, totalBytes));
+    }
+
+    private static async Task CopyFileAsync(
+        string source, string target, long bytes,
+        long processedBytes, long totalBytes,
+        IProgress<FileOperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
+        await using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true);
+
+        var buffer = new byte[1024 * 1024];
+        int read;
+        while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            processedBytes += read;
+            progress?.Report(new FileOperationProgress(
+                totalBytes == 0 ? 100 : processedBytes * 100.0 / totalBytes,
+                Path.GetFileName(target), processedBytes, totalBytes));
+        }
+    }
+
+    private static string UniquePath(string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var candidate = ConflictResolver.BuildKeepBothPath(path, attempt);
+            if (!File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+    }
+
+    private static void ValidateName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)
+            || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new ArgumentException("Недопустимое имя файла или папки.", nameof(name));
+        }
+    }
+
+    // ================== Корзина (SHFileOperation, FOF_ALLOWUNDO) ==================
+
+    private static class RecycleBin
+    {
+        private const int FO_DELETE = 3;
+        private const ushort FOF_ALLOWUNDO = 0x40;
+        private const ushort FOF_NOCONFIRMATION = 0x10;
+        private const ushort FOF_SILENT = 0x4;
+        private const ushort FOF_NOERRORUI = 0x400;
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct SHFILEOPSTRUCT
+        {
+            public IntPtr hwnd;
+            public uint wFunc;
+            public IntPtr pFrom;
+            public IntPtr pTo;
+            public ushort fFlags;
+            public bool fAnyOperationsAborted;
+            public IntPtr hNameMappings;
+            public IntPtr lpszProgressTitle;
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern int SHFileOperation(ref SHFILEOPSTRUCT operation);
+
+        /// <summary>Пакетное удаление в Корзину Windows.</summary>
+        public static void Delete(IReadOnlyList<string> paths)
+        {
+            var from = string.Join('\0', paths) + "\0\0";
+            var pFrom = Marshal.StringToCoTaskMemUni(from);
+            try
+            {
+                var operation = new SHFILEOPSTRUCT
+                {
+                    wFunc = FO_DELETE,
+                    pFrom = pFrom,
+                    fFlags = (ushort)(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI),
+                };
+
+                var result = SHFileOperation(ref operation);
+                if (result != 0)
+                {
+                    throw new IOException($"Не удалось удалить в Корзину (код {result}).");
+                }
+            }
+            finally
+            {
+                Marshal.FreeCoTaskMem(pFrom);
+            }
+        }
+    }
+
     private static IReadOnlyList<FileSystemEntry> ListDrives()
         => DriveInfo.GetDrives()
             .Where(drive => drive.IsReady)
@@ -137,13 +413,4 @@ public sealed class FileOperationsService
             })
             .OrderBy(drive => drive.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-
-    private static void ValidateName(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name)
-            || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-        {
-            throw new ArgumentException("Недопустимое имя файла или папки.", nameof(name));
-        }
-    }
 }
