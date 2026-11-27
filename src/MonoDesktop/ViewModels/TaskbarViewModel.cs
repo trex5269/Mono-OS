@@ -2,7 +2,7 @@ using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
-using Microsoft.UI.Dispatching;
+using MonoDesktop.Core;
 using MonoDesktop.Messages;
 using MonoDesktop.Models;
 using MonoDesktop.Services;
@@ -12,14 +12,15 @@ namespace MonoDesktop.ViewModels;
 /// <summary>ViewModel панели задач: часы, переключение темы, старт-меню.</summary>
 public partial class TaskbarViewModel : ObservableObject
 {
+    private readonly ClockService _clock;
     private readonly ThemeService _themeService;
-    private DispatcherQueueTimer? _clockTimer;
 
     /// <summary>Подавляет применение темы при программной установке начального значения.</summary>
     private bool _suppressThemeApply;
 
-    public TaskbarViewModel(ThemeService themeService)
+    public TaskbarViewModel(ClockService clock, ThemeService themeService)
     {
+        _clock = clock;
         _themeService = themeService;
 
         _themeService.ThemeChanged += (_, theme) => IsDarkTheme = theme == Theme.Dark;
@@ -32,15 +33,16 @@ public partial class TaskbarViewModel : ObservableObject
                         ? "Выйти из полноэкранного режима"
                         : "Войти в полноэкранный режим");
 
-        CurrentTime = "--:--";
-        CurrentDate = string.Empty;
+        // Часы: один общий ClockService на всё приложение.
+        _clock.Ticked += UpdateFromClock;
+        UpdateFromClock(_clock.Now);
     }
 
-    /// <summary>Текущее время (обновляется раз в секунду).</summary>
+    /// <summary>Текущее время «HH:mm».</summary>
     [ObservableProperty]
     public partial string CurrentTime { get; set; }
 
-    /// <summary>Текущая дата.</summary>
+    /// <summary>Текущая дата «dd.MM.yyyy».</summary>
     [ObservableProperty]
     public partial string CurrentDate { get; set; }
 
@@ -52,18 +54,12 @@ public partial class TaskbarViewModel : ObservableObject
     [ObservableProperty]
     public partial string FullScreenMenuText { get; set; } = "Выйти из полноэкранного режима";
 
-    /// <summary>Инициализация: положение тумблера темы и запуск таймера часов.</summary>
-    public void Initialize(DispatcherQueue dispatcherQueue)
+    /// <summary>Синхронизирует положение тумблера с эффективной темой (без применения).</summary>
+    public void Initialize()
     {
         _suppressThemeApply = true;
         IsDarkTheme = _themeService.IsDarkThemeEffective();
         _suppressThemeApply = false;
-
-        UpdateClock();
-        _clockTimer = dispatcherQueue.CreateTimer();
-        _clockTimer.Interval = TimeSpan.FromSeconds(1);
-        _clockTimer.Tick += (_, _) => UpdateClock();
-        _clockTimer.Start();
     }
 
     /// <summary>Переключить полноэкранный/оконный режим (решает окно, состояние вернётся сообщением).</summary>
@@ -79,10 +75,9 @@ public partial class TaskbarViewModel : ObservableObject
         }
     }
 
-    private void UpdateClock()
+    private void UpdateFromClock(DateTime now)
     {
-        var now = DateTime.Now;
-        CurrentTime = now.ToString("HH:mm");
-        CurrentDate = now.ToString("dd.MM.yyyy");
+        CurrentTime = MonoTimeFormatter.ToShortTime(now);
+        CurrentDate = MonoTimeFormatter.ToNumericDate(now);
     }
 }

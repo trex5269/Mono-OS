@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Windowing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using MonoDesktop.Messages;
@@ -25,9 +26,12 @@ public sealed partial class ShellWindow : Window
         // Обои — приёмник мягких теней карточек и дока.
         Design.Shadow.RegisterReceiver(Wallpaper);
 
+        // Единый таймер времени запускается до создания панелей.
+        App.Services.GetRequiredService<ClockService>().Initialize();
+
         // Тема читается из реестра и применяется к корню окна ДО навигации:
         // страницы при инициализации уже должны видеть сохранённую тему.
-        App.ThemeServiceInstance.Initialize(themeRoot: RootGrid);
+        App.Services.GetRequiredService<ThemeService>().Initialize(themeRoot: RootGrid);
 
         ContentFrame.Navigate(typeof(DesktopPage));
 

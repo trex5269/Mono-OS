@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using MonoDesktop.ViewModels;
 
@@ -9,7 +10,7 @@ public sealed partial class DesktopPage : Page
 
     public DesktopPage()
     {
-        ViewModel = new DesktopViewModel();
+        ViewModel = App.Services.GetRequiredService<DesktopViewModel>();
 
         InitializeComponent();
 

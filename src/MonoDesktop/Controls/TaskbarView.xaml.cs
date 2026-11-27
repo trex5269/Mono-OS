@@ -1,5 +1,5 @@
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using MonoDesktop.Services;
 using MonoDesktop.ViewModels;
@@ -12,7 +12,8 @@ public sealed partial class TaskbarView : UserControl
 
     public TaskbarView()
     {
-        ViewModel = new TaskbarViewModel(App.ThemeServiceInstance);
+        // Централизованный DI: ViewModel из App.Services.
+        ViewModel = App.Services.GetRequiredService<TaskbarViewModel>();
 
         InitializeComponent();
 
@@ -21,7 +22,7 @@ public sealed partial class TaskbarView : UserControl
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        ViewModel.Initialize(DispatcherQueue.GetForCurrentThread());
+        ViewModel.Initialize();
         Loaded -= OnLoaded;
     }
 }

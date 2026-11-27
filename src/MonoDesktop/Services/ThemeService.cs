@@ -17,10 +17,20 @@ namespace MonoDesktop.Services;
 /// </remarks>
 public sealed class ThemeService
 {
-    private const string RegistryPath = "Software\\MonoOS";
+    private const string DefaultRegistryPath = "Software\\MonoOS";
     private const string RegistryValueName = "LastTheme";
 
+    private readonly string _registryPath;
     private FrameworkElement? _themeRoot;
+
+    /// <param name="registryPath">
+    /// Путь в HKCU для хранения темы. Параметр нужен тестам (свой путь —
+    /// чтобы не трогать настройки пользователя); в приложении используется default.
+    /// </param>
+    public ThemeService(string? registryPath = null)
+    {
+        _registryPath = registryPath ?? DefaultRegistryPath;
+    }
 
     /// <summary>Выбранная тема. Default означает «как в системе».</summary>
     public Theme CurrentTheme { get; private set; } = Theme.Default;
@@ -103,11 +113,11 @@ public sealed class ThemeService
     }
 
     /// <returns>Сохранённая тема или null, если её нет/не удалось прочитать.</returns>
-    private static Theme? GetSavedTheme()
+    private Theme? GetSavedTheme()
     {
         try
         {
-            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RegistryPath);
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(_registryPath);
             var value = key?.GetValue(RegistryValueName)?.ToString();
             return Enum.TryParse<Theme>(value, ignoreCase: true, out var theme) ? theme : null;
         }
@@ -122,7 +132,7 @@ public sealed class ThemeService
     {
         try
         {
-            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RegistryPath);
+            using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(_registryPath);
             key.SetValue(RegistryValueName, CurrentTheme.ToString());
         }
         catch (Exception ex)

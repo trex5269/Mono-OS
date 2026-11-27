@@ -1,18 +1,42 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using MonoDesktop.Models;
 using MonoDesktop.Services;
+using MonoDesktop.ViewModels;
 
 namespace MonoDesktop;
 
 public partial class App : Application
 {
-    /// <summary>Единый для приложения сервис тем (простой аналог DI-синглтона до внедрения контейнера).</summary>
-    public static ThemeService ThemeServiceInstance { get; } = new();
+    /// <summary>
+    /// ЕДИНСТВЕННАЯ точка доступа к DI-контейнеру Mono OS.
+    /// Все компоненты получают зависимости только отсюда — прямое создание
+    /// контейнеров или сервисов в других местах запрещено.
+    /// </summary>
+    public static IServiceProvider Services { get; private set; } = null!;
 
     private ShellWindow? _shellWindow;
 
     public App()
     {
         InitializeComponent();
+        Services = BuildServices();
+    }
+
+    private static IServiceProvider BuildServices()
+    {
+        var services = new ServiceCollection();
+
+        // Сервисы (синглтоны на всё приложение)
+        services.AddSingleton<ThemeService>(_ => new ThemeService());
+        services.AddSingleton<ClockService>();
+
+        // ViewModels
+        services.AddSingleton<DesktopViewModel>();
+        services.AddSingleton<TaskbarViewModel>();
+        services.AddSingleton<ClockWidgetViewModel>();
+
+        return services.BuildServiceProvider();
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
