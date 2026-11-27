@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using MonoDesktop.Models;
 using Windows.UI.ViewManagement;
@@ -7,21 +8,30 @@ using Windows.UI.ViewManagement;
 namespace MonoDesktop.Services;
 
 /// <summary>
-/// Управляет темой оформления: выбор, применение к корневому элементу,
-/// сохранение и восстановление выбора в реестре (HKCU\Software\MonoOS).
+/// Управляет темой оформления Mono OS.
+///
+/// Режимы (<see cref="Theme"/>):
+///   Default — следовать системной теме Windows (в т.ч. ЖИВО, при её смене);
+///   Light / Dark — ручные режимы.
+///
+/// Выбор сохраняется в HKCU (в т.ч. Default) и восстанавливается при старте.
+/// Применение — через RequestedTheme корневого элемента (в WinUI 3
+/// Application.RequestedTheme после запуска менять нельзя).
+///
+/// Событие <see cref="EffectiveThemeChanged"/> сообщает «тёмная ли тема фактически»
+/// и синхронизирует UI (тумблер) без риска цикла SetTheme → событие → SetTheme.
 /// </summary>
-/// <remarks>
-/// В WinUI 3 <see cref="Application.RequestedTheme"/> можно задать только до
-/// активации окна, поэтому рантайм-переключение выполняется через
-/// <see cref="FrameworkElement.RequestedTheme"/> корневого элемента.
-/// </remarks>
-public sealed class ThemeService
+public sealed class ThemeService : IDisposable
 {
     private const string DefaultRegistryPath = "Software\\MonoOS";
     private const string RegistryValueName = "LastTheme";
+    private const int DuplicateEventWindowMs = 500;
 
     private readonly string _registryPath;
     private FrameworkElement? _themeRoot;
+    private DispatcherQueue? _dispatcherQueue;
+    private UISettings? _uiSettings;
+    private long _lastSystemThemeApplyTick;
 
     /// <param name="registryPath">
     /// Путь в HKCU для хранения темы. Параметр нужен тестам (свой путь —
@@ -32,22 +42,41 @@ public sealed class ThemeService
         _registryPath = registryPath ?? DefaultRegistryPath;
     }
 
-    /// <summary>Выбранная тема. Default означает «как в системе».</summary>
+    /// <summary>Выбранный режим. Default означает «следовать системной».</summary>
     public Theme CurrentTheme { get; private set; } = Theme.Default;
 
-    /// <summary>Вызывается после фактической смены темы.</summary>
-    public event EventHandler<Theme>? ThemeChanged;
+    /// <summary>Тёмная ли тема фактически — с учётом системной, если выбран Default.</summary>
+    public bool IsDarkThemeEffective()
+        => CurrentTheme switch
+        {
+            Theme.Dark => true,
+            Theme.Light => false,
+            _ => IsSystemDark(),
+        };
+
+    /// <summary>Сменилась фактическая (эффективная) тема — даже в режиме Default.</summary>
+    public event EventHandler<bool>? EffectiveThemeChanged;
 
     /// <summary>
-    /// Загружает сохранённую тему; при отсутствии — учитывает режим высокой
-    /// контрастности системы. Привязывает применение темы к корневому элементу.
+    /// Загружает сохранённый режим; при отсутствии — учитывает режим высокой
+    /// контрастности системы. Привязывает применение темы к корневому элементу
+    /// и включает наблюдение за сменой системной темы.
     /// </summary>
-    public void Initialize(FrameworkElement? themeRoot = null)
+    /// <param name="themeRoot">Корневой элемент применения темы.</param>
+    /// <param name="dispatcherQueue">
+    /// UI-диспетчер (DI, не глобальный захват: в тестах передаётся null —
+    /// наблюдение за системной темой тогда отключено).
+    /// </param>
+    public void Initialize(FrameworkElement? themeRoot = null, DispatcherQueue? dispatcherQueue = null)
     {
+        _themeRoot = themeRoot;
+        _dispatcherQueue = dispatcherQueue;
+
         CurrentTheme = GetSavedTheme()
             ?? (IsSystemHighContrast() ? Theme.Dark : Theme.Default);
 
-        AttachRoot(themeRoot);
+        ApplyCurrentTheme();
+        StartWatchingSystemTheme();
     }
 
     /// <summary>Задаёт корневой элемент, к которому применяется тема.</summary>
@@ -68,21 +97,19 @@ public sealed class ThemeService
         ApplyCurrentTheme();
         SaveTheme();
 
-        ThemeChanged?.Invoke(this, theme);
+        EffectiveThemeChanged?.Invoke(this, IsDarkThemeEffective());
     }
 
-    /// <summary>Переключает Light/Dark. Если текущая тема Default — выбирает Dark.</summary>
+    /// <summary>Переключает Light/Dark. Если текущий режим Default — выбирает Dark.</summary>
     public void ToggleTheme()
         => SetTheme(CurrentTheme == Theme.Dark ? Theme.Light : Theme.Dark);
 
-    /// <summary>Тёмная ли тема фактически — с учётом системной, если выбран Default.</summary>
-    public bool IsDarkThemeEffective()
-        => CurrentTheme switch
-        {
-            Theme.Dark => true,
-            Theme.Light => false,
-            _ => Application.Current.RequestedTheme == ApplicationTheme.Dark,
-        };
+    public void Dispose()
+    {
+        StopWatchingSystemTheme();
+    }
+
+    // ================== Применение ==================
 
     private void ApplyCurrentTheme()
     {
@@ -91,13 +118,88 @@ public sealed class ThemeService
             return;
         }
 
+        // Default разрешаем явно в Light/Dark: так смена системной темы
+        // детерминированно доезжает до дерева (не полагаемся на рантайм-поведение).
         _themeRoot.RequestedTheme = CurrentTheme switch
         {
             Theme.Light => ElementTheme.Light,
             Theme.Dark => ElementTheme.Dark,
-            _ => ElementTheme.Default,
+            _ => IsSystemDark() ? ElementTheme.Dark : ElementTheme.Light,
         };
     }
+
+    // ================== Системная тема ==================
+
+    private static bool IsSystemDark()
+    {
+        try
+        {
+            // Background: тёмная тема → почти чёрный, светлая → белый.
+            var background = new UISettings().GetColorValue(UIColorType.Background);
+            return (background.R + background.G + background.B) < 384;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ThemeService] System theme read failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    private void StartWatchingSystemTheme()
+    {
+        // В тестах (не UI-поток) DispatcherQueue недоступен — наблюдение не нужно.
+        if (_dispatcherQueue is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _uiSettings = new UISettings();
+            _uiSettings.ColorValuesChanged += OnColorValuesChanged;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ThemeService] UISettings subscription failed: {ex.Message}");
+            _uiSettings = null;
+        }
+    }
+
+    private void StopWatchingSystemTheme()
+    {
+        if (_uiSettings is not null)
+        {
+            _uiSettings.ColorValuesChanged -= OnColorValuesChanged;
+            _uiSettings = null;
+        }
+    }
+
+    /// <summary>
+    /// Система шлёт ColorValuesChanged из фонового потока и часто дважды:
+    /// диспетчеризуем на UI и применяем с защитой от дублей.
+    /// </summary>
+    private void OnColorValuesChanged(UISettings sender, object args)
+    {
+        _dispatcherQueue?.TryEnqueue(() =>
+        {
+            var now = Environment.TickCount64;
+            if (now - _lastSystemThemeApplyTick < DuplicateEventWindowMs)
+            {
+                return;
+            }
+            _lastSystemThemeApplyTick = now;
+
+            // Живое переключение работает в режиме Default; ручные режимы
+            // пользователь меняет сознательно.
+            if (CurrentTheme == Theme.Default)
+            {
+                ApplyCurrentTheme();
+                EffectiveThemeChanged?.Invoke(this, IsDarkThemeEffective());
+            }
+        });
+    }
+
+    // ================== Высокая контрастность ==================
 
     private static bool IsSystemHighContrast()
     {
@@ -112,7 +214,9 @@ public sealed class ThemeService
         }
     }
 
-    /// <returns>Сохранённая тема или null, если её нет/не удалось прочитать.</returns>
+    // ================== Реестр ==================
+
+    /// <returns>Сохранённый режим или null, если его нет/не удалось прочитать.</returns>
     private Theme? GetSavedTheme()
     {
         try

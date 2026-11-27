@@ -23,7 +23,15 @@ public partial class TaskbarViewModel : ObservableObject
         _clock = clock;
         _themeService = themeService;
 
-        _themeService.ThemeChanged += (_, theme) => IsDarkTheme = theme == Theme.Dark;
+        // Синхронизируем тумблер с ФАКТИЧЕСКОЙ темой (в т.ч. при живой смене
+        // системной в режиме Default). Подавляем применение, чтобы не зациклить
+        // EffectiveThemeChanged → IsDarkTheme → SetTheme.
+        _themeService.EffectiveThemeChanged += (_, isDark) =>
+        {
+            _suppressThemeApply = true;
+            IsDarkTheme = isDark;
+            _suppressThemeApply = false;
+        };
 
         // Синхронизируем пункт меню с реальным состоянием окна (окно шлёт при смене).
         WeakReferenceMessenger.Default.Register<FullScreenChangedMessage>(

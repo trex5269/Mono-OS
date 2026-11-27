@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Windowing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using MonoDesktop.Messages;
@@ -31,7 +32,8 @@ public sealed partial class ShellWindow : Window
 
         // Тема читается из реестра и применяется к корню окна ДО навигации:
         // страницы при инициализации уже должны видеть сохранённую тему.
-        App.Services.GetRequiredService<ThemeService>().Initialize(themeRoot: RootGrid);
+        App.Services.GetRequiredService<ThemeService>()
+            .Initialize(themeRoot: RootGrid, dispatcherQueue: DispatcherQueue.GetForCurrentThread());
 
         ContentFrame.Navigate(typeof(DesktopPage));
 
@@ -51,6 +53,8 @@ public sealed partial class ShellWindow : Window
 
         Closed += (_, _) =>
         {
+            // Корректно снимаем подписки на системные события темы.
+            App.Services.GetRequiredService<ThemeService>().Dispose();
             Design.Shadow.UnregisterReceiver(Wallpaper);
             WeakReferenceMessenger.Default.UnregisterAll(this);
         };

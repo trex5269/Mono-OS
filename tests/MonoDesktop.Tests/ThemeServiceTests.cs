@@ -57,15 +57,15 @@ public class ThemeServiceTests : IDisposable
     }
 
     [Fact]
-    public void SetTheme_persists_and_raises_event()
+    public void SetTheme_persists_and_raises_effective_theme_event()
     {
         var service = new ThemeService(TestPath);
-        Theme? raised = null;
-        service.ThemeChanged += (_, theme) => raised = theme;
+        bool? raisedIsDark = null;
+        service.EffectiveThemeChanged += (_, isDark) => raisedIsDark = isDark;
 
         service.SetTheme(Theme.Light);
 
-        Assert.Equal(Theme.Light, raised);
+        Assert.False(raisedIsDark); // Light — не тёмная
         Assert.Equal("Light", ReadValue());
     }
 
@@ -77,6 +77,21 @@ public class ThemeServiceTests : IDisposable
         service.SetTheme(Theme.Light);
 
         Assert.Equal(Theme.Light, service.CurrentTheme);
+    }
+
+    [Fact]
+    public void Default_theme_persists_roundtrip()
+    {
+        var first = new ThemeService(TestPath);
+        first.SetTheme(Theme.Light);
+        first.SetTheme(Theme.Default);
+
+        Assert.Equal(Theme.Default, first.CurrentTheme);
+
+        var reloaded = new ThemeService(TestPath);
+        reloaded.Initialize(themeRoot: null);
+
+        Assert.Equal(Theme.Default, reloaded.CurrentTheme);
     }
 
     public void Dispose()
