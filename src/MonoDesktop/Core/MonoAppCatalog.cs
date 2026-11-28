@@ -26,11 +26,15 @@ public static class MonoAppCatalog
 
     public const string CalculatorId = "mono.calculator";
 
+    public const string NotesId = "mono.notes";
+
     /// <summary>Все встроенные приложения в порядке показа в лаунчере.</summary>
     public static IReadOnlyList<MonoAppDefinition> All { get; } = new List<MonoAppDefinition>
     {
         new(CalculatorId, "Калькулятор", "\uE8EF",
             "Вычисления, история и копирование результата"),
+        new(NotesId, "Заметки", "\uE70B",
+            "Заметки с автосохранением, поиском и защитой от потери"),
     };
 
     /// <summary>Поиск по Id; null — не встроенное приложение.</summary>

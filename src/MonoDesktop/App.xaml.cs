@@ -138,6 +138,7 @@ public partial class App : Application
 
         // Встроенные приложения Mono (Stage 9.2+)
         services.AddSingleton<MonoFiles.ViewModels.CalculatorViewModel>();
+        services.AddSingleton<MonoFiles.ViewModels.NotesViewModel>();
 
         return services.BuildServiceProvider();
     }

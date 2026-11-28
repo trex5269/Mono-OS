@@ -541,6 +541,7 @@ public sealed partial class ShellWindow : Window
         => appId switch
         {
             MonoAppCatalog.CalculatorId => typeof(MonoFiles.Pages.CalculatorPage),
+            MonoAppCatalog.NotesId => typeof(MonoFiles.Pages.NotesPage),
             _ => null,
         };
 

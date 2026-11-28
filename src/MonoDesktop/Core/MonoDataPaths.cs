@@ -50,6 +50,9 @@ public sealed record MonoDataPaths
     /// <summary>История вычислений Mono Calculator (Stage 9.2).</summary>
     public string CalculatorHistoryFile => Path.Combine(Root, "calculator-history.json");
 
+    /// <summary>Заметки Mono Notes (Stage 9.3).</summary>
+    public string NotesFile => Path.Combine(Root, "notes.json");
+
     /// <summary>Кэш иконок приложений/окон (Platform/IconCache, PNG-файлы).</summary>
     public string IconsDirectory => Path.Combine(Root, "icons");
 
