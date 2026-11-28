@@ -23,6 +23,7 @@
 
       <!-- Кнопка Mono (будущий старт-меню) -->
       <Button
+                UseSystemFocusVisuals="False"
           Grid.Column="0"
           Background="Transparent"
           BorderThickness="0"
@@ -66,6 +67,7 @@
       <!-- QuickLaunch: Приложения + Файлы -->
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
         <Button
+                UseSystemFocusVisuals="False"
             Background="Transparent"
             BorderThickness="0"
             Padding="6"
@@ -88,6 +90,7 @@
           </Border>
         </Button>
         <Button
+                UseSystemFocusVisuals="False"
             Background="Transparent"
             BorderThickness="0"
             Padding="6"
@@ -127,6 +130,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:TaskbarWindowItem">
               <Button
+                UseSystemFocusVisuals="False"
                   Width="44" Height="34" Padding="0"
                   Background="Transparent" BorderThickness="0"
                   AutomationProperties.Name="{x:Bind Title}"
