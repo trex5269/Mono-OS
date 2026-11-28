@@ -29,6 +29,9 @@ public sealed class FileOperationsService
     /// <summary>Псевдопуть списка дисков (корень навигации).</summary>
     public const string DrivesRoot = "::{Drives}";
 
+    // Журнал операций: честный отчёт о незавершённых при следующем запуске (Stage 8.4.5).
+    private static readonly string OperationsPath = MonoDataPaths.Default.OperationsFile;
+
     /// <summary>Листинг дисков или содержимого папки. Недоступные элементы пропускаются.</summary>
     public Task<IReadOnlyList<FileSystemEntry>> ListDirectoryAsync(string path, CancellationToken cancellationToken = default)
         => Task.Run(() =>
@@ -281,35 +284,100 @@ public sealed class FileOperationsService
 
     /// <summary>Удаляет в Корзину (пакетно) или безвозвратно.</summary>
     public Task DeleteAsync(IReadOnlyList<string> paths, bool toRecycleBin, CancellationToken cancellationToken = default)
-        => Task.Run(() =>
+    {
+        // Журнал: операция началась (Running) — при обрыве останется честная запись.
+        var operationId = OperationJournal.RecordStart(
+            OperationsPath, FileOperationKind.Delete, paths, target: string.Empty);
+
+        return Task.Run(() =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (paths.Count == 0)
+            try
             {
-                return;
-            }
+                cancellationToken.ThrowIfCancellationRequested();
 
-            if (toRecycleBin)
-            {
-                RecycleBin.Delete(paths);
-                return;
-            }
-
-            foreach (var path in paths)
-            {
-                if (Directory.Exists(path))
+                if (paths.Count == 0)
                 {
-                    Directory.Delete(path, recursive: true);
+                    OperationJournal.RecordFinish(
+                        OperationsPath, operationId, FileOperationStatus.Completed);
+                    return;
                 }
-                else if (File.Exists(path))
+
+                if (toRecycleBin)
                 {
-                    File.Delete(path);
+                    RecycleBin.Delete(paths);
+                    OperationJournal.RecordFinish(
+                        OperationsPath, operationId, FileOperationStatus.Completed);
+                    return;
                 }
+
+                foreach (var path in paths)
+                {
+                    if (Directory.Exists(path))
+                    {
+                        Directory.Delete(path, recursive: true);
+                    }
+                    else if (File.Exists(path))
+                    {
+                        File.Delete(path);
+                    }
+                }
+
+                OperationJournal.RecordFinish(
+                    OperationsPath, operationId, FileOperationStatus.Completed);
+            }
+            catch (OperationCanceledException)
+            {
+                OperationJournal.RecordFinish(
+                    OperationsPath, operationId, FileOperationStatus.Cancelled);
+                throw;
+            }
+            catch (Exception)
+            {
+                OperationJournal.RecordFinish(
+                    OperationsPath, operationId, FileOperationStatus.Failed);
+                throw;
             }
         }, cancellationToken);
+    }
 
     private async Task CopyOrMoveAsync(
+        IReadOnlyList<string> sources,
+        string targetDirectory,
+        bool move,
+        ConflictPolicy policy,
+        Func<ConflictInfo, Task<ConflictResponse?>>? askConflict,
+        IProgress<FileOperationProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        // Журнал: операция началась (Running) — при обрыве останется честная запись.
+        var operationId = OperationJournal.RecordStart(
+            OperationsPath,
+            move ? FileOperationKind.Move : FileOperationKind.Copy,
+            sources,
+            targetDirectory);
+
+        try
+        {
+            await CopyOrMoveCoreAsync(sources, targetDirectory, move,
+                policy, askConflict, progress, cancellationToken);
+            OperationJournal.RecordFinish(
+                OperationsPath, operationId, FileOperationStatus.Completed);
+        }
+        catch (OperationCanceledException)
+        {
+            OperationJournal.RecordFinish(
+                OperationsPath, operationId, FileOperationStatus.Cancelled);
+            throw;
+        }
+        catch (Exception)
+        {
+            OperationJournal.RecordFinish(
+                OperationsPath, operationId, FileOperationStatus.Failed);
+            throw;
+        }
+    }
+
+    private async Task CopyOrMoveCoreAsync(
         IReadOnlyList<string> sources,
         string targetDirectory,
         bool move,

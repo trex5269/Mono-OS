@@ -32,6 +32,9 @@ public sealed record MonoDataPaths
     /// <summary>Кэш каталога приложений (AppLibraryService → AppCatalogCache).</summary>
     public string AppCatalogFile => Path.Combine(Root, "appcatalog.json");
 
+    /// <summary>Журнал файловых операций Mono Files (Stage 8.4.5).</summary>
+    public string OperationsFile => Path.Combine(Root, "operations.json");
+
     /// <summary>Кэш иконок приложений/окон (Platform/IconCache, PNG-файлы).</summary>
     public string IconsDirectory => Path.Combine(Root, "icons");
 

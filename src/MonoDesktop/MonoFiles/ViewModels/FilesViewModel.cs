@@ -85,6 +85,49 @@ public partial class FilesViewModel : ObservableObject
         {
             await LoadAsync(CurrentPath, pushCurrent: false);
         }
+
+        ReportInterruptedOperations();
+    }
+
+    /// <summary>
+    /// Честный отчёт о прерванных операциях прошлого сеанса (Stage 8.4.5):
+    /// только сообщение, никаких автоматических действий с файлами.
+    /// </summary>
+    private void ReportInterruptedOperations()
+    {
+        try
+        {
+            var entries = OperationJournal.Load(MonoDataPaths.Default.OperationsFile);
+            var interrupted = OperationJournal.FindInterrupted(entries);
+            if (interrupted.Count == 0)
+            {
+                return;
+            }
+
+            // Осиротевшие temp-файлы копирования — только подсчёт (не удаляются).
+            var orphanCount = interrupted
+                .Where(e => e.Kind != FileOperationKind.Delete)
+                .Select(e => e.Target)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Sum(target => OperationJournal.CountOrphanTempFiles(target));
+
+            var notice = OperationJournal.DescribeInterrupted(interrupted);
+            if (orphanCount > 0)
+            {
+                notice += $" Обнаружено незавершённых временных файлов копирования: {orphanCount} (не удаляются автоматически).";
+            }
+
+            StatusText = notice;
+
+            // Сообщение не повторяется при следующем запуске.
+            OperationJournal.MarkInterruptedAsReported(
+                MonoDataPaths.Default.OperationsFile,
+                interrupted.Select(e => e.Id).ToList());
+        }
+        catch (Exception)
+        {
+            // Журнал недоступен — отчёт не критичен для работы менеджера.
+        }
     }
 
     [RelayCommand]
