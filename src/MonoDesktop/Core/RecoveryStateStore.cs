@@ -21,11 +21,15 @@ public static class RecoveryStateStore
     /// <summary>Порог подряд аварийных стартов для рекомендации Safe Mode (решение владельца).</summary>
     public const int SafeModeThreshold = 3;
 
-    /// <summary>Загружает состояние; повреждённое/отсутствующее — нулевой счётчик.</summary>
+    /// <summary>
+    /// Загружает состояние; повреждённое/отсутствующее — нулевой счётчик.
+    /// Только основной файл, БЕЗ .bak: устаревший резерв мог бы «воскресить»
+    /// старый аварийный streak и ложно рекомендовать Safe Mode.
+    /// </summary>
     public static RecoveryStateDto Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return VersionedFile.ReadRestoring<RecoveryStateDto>(path).Value
+        return VersionedFile.ReadPrimaryOnly<RecoveryStateDto>(path).Value
                ?? new RecoveryStateDto(0, null);
     }
 

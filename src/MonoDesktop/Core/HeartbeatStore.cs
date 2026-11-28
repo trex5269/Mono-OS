@@ -83,7 +83,9 @@ public static class HeartbeatStore
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(isPreviousAlive);
 
-        var read = VersionedFile.ReadRestoring<HeartbeatDto>(path);
+        // Метаданные процесса: только основной файл, БЕЗ .bak-отката
+        // (старое резервное состояние дало бы ложную «аварию»).
+        var read = VersionedFile.ReadPrimaryOnly<HeartbeatDto>(path);
         switch (read.Status)
         {
             case VersionedFileStatus.Missing:
@@ -141,7 +143,9 @@ public static class HeartbeatStore
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
 
-        var read = VersionedFile.ReadRestoring<HeartbeatDto>(path);
+        // Только основной файл: запись поверх содержимого .bak воскресила бы
+        // устаревший heartbeat другого процесса.
+        var read = VersionedFile.ReadPrimaryOnly<HeartbeatDto>(path);
         if (!read.HasData || read.Value!.OwnerId != ownerId)
         {
             return false;
@@ -163,7 +167,7 @@ public static class HeartbeatStore
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
 
-        var read = VersionedFile.ReadRestoring<HeartbeatDto>(path);
+        var read = VersionedFile.ReadPrimaryOnly<HeartbeatDto>(path);
         if (!read.HasData || read.Value!.OwnerId != ownerId)
         {
             return false;
@@ -173,10 +177,10 @@ public static class HeartbeatStore
         return true;
     }
 
-    /// <summary>Загружает heartbeat (null — нет/нечитаем).</summary>
+    /// <summary>Загружает heartbeat (null — нет/нечитаем). Только основной файл, без .bak.</summary>
     public static HeartbeatDto? Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return VersionedFile.ReadRestoring<HeartbeatDto>(path).Value;
+        return VersionedFile.ReadPrimaryOnly<HeartbeatDto>(path).Value;
     }
 }

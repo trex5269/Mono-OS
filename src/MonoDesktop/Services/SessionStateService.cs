@@ -67,16 +67,17 @@ public sealed class SessionStateService
     /// (<see cref="SessionStateStore.ResolveRestoredState"/>, доступность папки
     /// через Directory.Exists). Никогда не бросает: сбой чтения → состояние
     /// по умолчанию (Рабочий стол, полноэкранный, папка из настроек).
-    /// wasUncleanShutdown пока false — в 8.3 заменится на heartbeat-детект
-    /// без изменения формата (задел заложен в Core).
+    /// <paramref name="wasUncleanShutdown"/> передаётся из RecoveryService
+    /// (heartbeat-детект); решение о диалоге/safe mode принимает ShellWindow (8.3.4).
     /// </summary>
-    public RestoredSessionState LoadRestored()
+    public RestoredSessionState LoadRestored(bool wasUncleanShutdown = false)
     {
         try
         {
             var resolved = SessionStateStore.ResolveRestoredState(
                 SessionStateStore.Load(_storePath),
-                path => path is not null && Directory.Exists(path));
+                path => path is not null && Directory.Exists(path),
+                wasUncleanShutdown);
 
             PendingFilesStartPath = resolved.FilesPath;
             return resolved;

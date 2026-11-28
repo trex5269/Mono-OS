@@ -98,6 +98,27 @@ public static class VersionedFile
             : parsed;
     }
 
+    /// <summary>
+    /// Чтение ТОЛЬКО основного файла, БЕЗ отката на .bak (Stage 8.3.3).
+    /// Предназначено для метаданных процессов (heartbeat/recovery): старое
+    /// резервное состояние там давало бы ложную картину (например, «аварию»,
+    /// которая уже была корректно завершена). Пользовательские хранилища
+    /// продолжают использовать <see cref="Read"/> / <see cref="ReadRestoring"/>.
+    /// </summary>
+    public static VersionedRead<T> ReadPrimaryOnly<T>(
+        string path, JsonSerializerOptions? readOptions = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var main = AtomicFile.Read(path);
+        return main.Status switch
+        {
+            DataFileStatus.Missing => new VersionedRead<T>(default, VersionedFileStatus.Missing),
+            DataFileStatus.Unavailable => new VersionedRead<T>(default, VersionedFileStatus.Unavailable),
+            _ => Parse<T>(main.Bytes!, readOptions),
+        };
+    }
+
     // ================== Политика повреждённых файлов (Stage 8.4.4) ==================
 
     /// <summary>

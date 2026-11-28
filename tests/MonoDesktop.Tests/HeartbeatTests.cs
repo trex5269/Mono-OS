@@ -213,11 +213,72 @@ public sealed class HeartbeatTests : IDisposable
     {
         File.WriteAllText(RecoveryPath, "{broken");
 
-        // Битый счётчик не блокирует работу: считаем с нуля, байты сохранены политикой 8.4.4.
+        // Битый счётчик не блокирует работу: считаем с нуля.
         var next = RecoveryStateStore.RegisterUncleanStart(RecoveryPath, DateTime.UtcNow);
 
         Assert.Equal(1, next.ConsecutiveUncleanStarts);
-        Assert.NotEmpty(Directory.GetFiles(_dir, "recovery.json.corrupt-*"));
+
+        // ОСОЗНАННОЕ отличие от пользовательских хранилищ (8.4.4): метаданные
+        // процессов не создают .corrupt-копий (это не пользовательские данные,
+        // копии лишь засоряли бы каталог). Файл просто перезаписан валидным.
+        Assert.Empty(Directory.GetFiles(_dir, "recovery.json.corrupt-*"));
+        Assert.Equal(1, RecoveryStateStore.Load(RecoveryPath).ConsecutiveUncleanStarts);
+    }
+
+    // ================== Метаданные: никакого .bak-воскрешения (8.3.3) ==================
+
+    [Fact]
+    public void Deleted_heartbeat_does_not_resurrect_stale_backup()
+    {
+        // Аварийный heartbeat, затем штатный выход (создаёт .bak с аварийной версией).
+        HeartbeatStore.BeginOwnership(HeartbeatPath,
+            HeartbeatStore.Create("owner-1", 100, "exe", DateTime.UtcNow, DateTime.UtcNow));
+        HeartbeatStore.TryMarkCleanExit(HeartbeatPath, "owner-1");
+        Assert.True(File.Exists(HeartbeatPath + ".bak"));
+
+        // Пользователь/система удалили основной файл — метаданных больше нет.
+        File.Delete(HeartbeatPath);
+
+        var evaluation = HeartbeatStore.Evaluate(HeartbeatPath, Dead);
+
+        // НЕ FirstRun из .bak, а честный FirstRun без старого состояния.
+        Assert.Equal(HeartbeatHealth.FirstRun, evaluation.Health);
+        Assert.Null(evaluation.Previous);
+    }
+
+    [Fact]
+    public void Deleted_recovery_state_does_not_resurrect_stale_streak()
+    {
+        RecoveryStateStore.RegisterUncleanStart(RecoveryPath, DateTime.UtcNow);
+        RecoveryStateStore.RegisterUncleanStart(RecoveryPath, DateTime.UtcNow);
+        Assert.True(File.Exists(RecoveryPath + ".bak"));
+
+        File.Delete(RecoveryPath);
+
+        // Старый streak из .bak не воскресает — счёт с нуля, без ложного Safe Mode.
+        Assert.Equal(0, RecoveryStateStore.Load(RecoveryPath).ConsecutiveUncleanStarts);
+        Assert.False(RecoveryStateStore.IsSafeModeRecommended(
+            RecoveryStateStore.Load(RecoveryPath)));
+    }
+
+    [Fact]
+    public void ReadPrimaryOnly_ignores_backup_but_restores_user_stores()
+    {
+        // Метаданные: только основной файл.
+        HeartbeatStore.BeginOwnership(HeartbeatPath,
+            HeartbeatStore.Create("owner-1", 100, "exe", DateTime.UtcNow, DateTime.UtcNow));
+        HeartbeatStore.TryMarkCleanExit(HeartbeatPath, "owner-1");
+        File.Delete(HeartbeatPath);
+        Assert.Null(HeartbeatStore.Load(HeartbeatPath));
+
+        // Пользовательские хранилища продолжают восстанавливаться из .bak (8.4.4):
+        // вторая запись положила в .bak ПРЕДЫДУЩУЮ версию, поэтому после удаления
+        // основного файла данные восстанавливаются именно из неё.
+        var settingsPath = Path.Combine(_dir, "settings.json");
+        SettingsStore.Save(settingsPath, new SettingsDto("C:\\Keep"));
+        SettingsStore.Save(settingsPath, new SettingsDto("C:\\New"));
+        File.Delete(settingsPath);
+        Assert.Equal("C:\\Keep", SettingsStore.Load(settingsPath)!.FilesStartFolder);
     }
 
     // ================== ProcessIdentityInterop ==================

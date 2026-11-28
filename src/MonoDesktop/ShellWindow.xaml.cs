@@ -39,6 +39,10 @@ public sealed partial class ShellWindow : Window
     private readonly Services.SessionStateService _session =
         App.Services.GetRequiredService<Services.SessionStateService>();
 
+    /// <summary>Восстановление после аварий и жизненный цикл heartbeat (Stage 8.3.3).</summary>
+    private readonly Services.RecoveryService _recovery =
+        App.Services.GetRequiredService<Services.RecoveryService>();
+
     public ShellWindow()
     {
         InitializeComponent();
@@ -57,17 +61,36 @@ public sealed partial class ShellWindow : Window
             .Initialize(themeRoot: RootGrid, dispatcherQueue: DispatcherQueue.GetForCurrentThread());
         App.Services.GetRequiredService<MonoSettingsService>().Initialize();
 
+        // Recovery (Stage 8.3.3): оценка прошлого запуска + владение heartbeat.
+        // 8.3.4 добавит диалог; сейчас решение уже вычислено (assessment).
+        _recovery.Initialize(DispatcherQueue.GetForCurrentThread());
+        var assessment = _recovery.AssessStartupAndBeginTracking();
+
         // Сессия (Stage 8.2.3): восстановление страницы/папки/режима.
         // Решения владельца: только Desktop/Files, fullscreen по сессии,
         // папка Files имеет приоритет над стартовой из настроек.
-        var restored = _session.LoadRestored();
+        // Safe mode (8.3.3): восстановление НЕ применяется, данные не сбрасываются.
+        var restored = _session.LoadRestored(
+            wasUncleanShutdown: assessment.Health == HeartbeatHealth.PossiblyUnclean);
+
+        if (assessment.SafeMode)
+        {
+            restored = new MonoDesktop.Core.RestoredSessionState(
+                MonoPage.Desktop, FilesPath: null, IsFullScreen: true);
+        }
+
         ContentFrame.Navigated += OnFrameNavigated;
         ContentFrame.Navigate(restored.Page == MonoPage.Files
             ? typeof(MonoFiles.Pages.MonoFilesPage)
             : typeof(DesktopPage));
 
-        // Завершение Windows: только запись кэша сессии (без UI/ожиданий).
-        _sessionEndWatcher = Platform.SessionEndWatcher.TryCreate(_session.Save);
+        // Завершение Windows: сохранение сессии + штатное завершение heartbeat
+        // (без UI/ожиданий — бюджет выключения не расходуется).
+        _sessionEndWatcher = Platform.SessionEndWatcher.TryCreate(() =>
+        {
+            _session.Save();
+            _recovery.MarkCleanExit();
+        });
 
         _overlappedPresenter = AppWindow.Presenter as OverlappedPresenter;
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
@@ -132,6 +155,10 @@ public sealed partial class ShellWindow : Window
         {
             // Сессия: финальная запись ДО освобождения ресурсов.
             _session.Save();
+
+            // Recovery: штатный выход (cleanExit=true, сброс счётчика аварий).
+            _recovery.MarkCleanExit();
+            _recovery.Dispose();
             _sessionEndWatcher?.Dispose();
 
             // Корректно снимаем подписки на системные события темы.

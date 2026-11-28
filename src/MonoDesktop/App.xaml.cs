@@ -50,7 +50,49 @@ public partial class App : Application
         {
             log($"[Unhandled] {e.Message}");
             log($"[Unhandled-ST] {e.Exception?.StackTrace}");
+
+            // Постоянный crash-отчёт (Stage 8.3.3): запись не бросает.
+            Core.CrashReportStore.Write(
+                Core.MonoDataPaths.Default.LogsDirectory,
+                Core.CrashReportKind.UnhandledXaml,
+                e.Message, e.Exception?.StackTrace,
+                typeof(App).Assembly.GetName().Version?.ToString() ?? "0.1.0");
+
             e.Handled = false;
+        };
+
+        // AppDomain/TaskScheduler: логируем отчётом, никогда не роняем повторно.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            try
+            {
+                Core.CrashReportStore.Write(
+                    Core.MonoDataPaths.Default.LogsDirectory,
+                    Core.CrashReportKind.UnhandledAppDomain,
+                    (e.ExceptionObject as Exception)?.Message ?? "unknown",
+                    (e.ExceptionObject as Exception)?.StackTrace,
+                    typeof(App).Assembly.GetName().Version?.ToString() ?? "0.1.0");
+            }
+            catch
+            {
+                // Обработчик аварии не должен падать сам.
+            }
+        };
+
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            try
+            {
+                Core.CrashReportStore.Write(
+                    Core.MonoDataPaths.Default.LogsDirectory,
+                    Core.CrashReportKind.UnobservedTask,
+                    e.Exception.Message, e.Exception.StackTrace,
+                    typeof(App).Assembly.GetName().Version?.ToString() ?? "0.1.0");
+                e.SetObserved();
+            }
+            catch
+            {
+            }
         };
 
         log("=== app start ===");
@@ -74,6 +116,7 @@ public partial class App : Application
         services.AddSingleton<NetworkStatusService>();
         services.AddSingleton<DataRecoveryService>();
         services.AddSingleton<SessionStateService>();
+        services.AddSingleton<RecoveryService>();
 
         services.AddSingleton<AppLibraryService>();
         services.AddSingleton<AppLibraryViewModel>();
