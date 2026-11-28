@@ -42,6 +42,20 @@
               FontSize="14" FontWeight="SemiBold"
               Foreground="{ThemeResource MonoText1Brush}"
               VerticalAlignment="Center"/>
+          <!-- Stage 8.3.4: индикатор активного безопасного режима -->
+          <Border
+              Visibility="{x:Bind ViewModel.SafeModeVisibility, Mode=OneWay}"
+              Background="{ThemeResource MonoSurface3Brush}"
+              BorderBrush="{ThemeResource MonoHairline1Brush}"
+              BorderThickness="1"
+              CornerRadius="4"
+              Padding="6,2"
+              VerticalAlignment="Center">
+            <TextBlock
+                Text="SAFE"
+                FontSize="10" FontWeight="SemiBold"
+                Foreground="{ThemeResource MonoText2Brush}"/>
+          </Border>
         </StackPanel>
         <Button.Flyout>
           <MenuFlyout>

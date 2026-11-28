@@ -61,28 +61,51 @@ public sealed partial class ShellWindow : Window
             .Initialize(themeRoot: RootGrid, dispatcherQueue: DispatcherQueue.GetForCurrentThread());
         App.Services.GetRequiredService<MonoSettingsService>().Initialize();
 
-        // Recovery (Stage 8.3.3): оценка прошлого запуска + владение heartbeat.
-        // 8.3.4 добавит диалог; сейчас решение уже вычислено (assessment).
+        // Recovery (Stage 8.3.3/8.3.4): оценка прошлого запуска + владение heartbeat.
         _recovery.Initialize(DispatcherQueue.GetForCurrentThread());
         var assessment = _recovery.AssessStartupAndBeginTracking();
 
         // Сессия (Stage 8.2.3): восстановление страницы/папки/режима.
         // Решения владельца: только Desktop/Files, fullscreen по сессии,
         // папка Files имеет приоритет над стартовой из настроек.
-        // Safe mode (8.3.3): восстановление НЕ применяется, данные не сбрасываются.
         var restored = _session.LoadRestored(
             wasUncleanShutdown: assessment.Health == HeartbeatHealth.PossiblyUnclean);
 
+        // Диалоги восстановления (Stage 8.3.4): решает assessment. По умолчанию
+        // стартуем на рабочем столе; восстановление применяется либо сразу
+        // (чистый старт), либо по выбору пользователя в диалоге после Loaded.
+        var applyOnStart = assessment.Dialog == Core.RecoveryDialogKind.None;
         if (assessment.SafeMode)
         {
-            restored = new MonoDesktop.Core.RestoredSessionState(
+            // Safe mode: пропуск восстановления. Данные не сбрасываются.
+            restored = new Core.RestoredSessionState(
                 MonoPage.Desktop, FilesPath: null, IsFullScreen: true);
+            _session.ClearPendingFilesStartPath();
+        }
+
+        var startState = applyOnStart
+            ? restored
+            : new Core.RestoredSessionState(MonoPage.Desktop, FilesPath: null, IsFullScreen: true);
+
+        // Пока пользователь не решил (диалог), исходный session.json не перезаписываем:
+        // подавление включается ДО первой навигации, иначе Navigated сразу пишет снимок.
+        if (assessment.Dialog != Core.RecoveryDialogKind.None)
+        {
+            _session.SuppressWrites = true;
         }
 
         ContentFrame.Navigated += OnFrameNavigated;
-        ContentFrame.Navigate(restored.Page == MonoPage.Files
+        ContentFrame.Navigate(startState.Page == MonoPage.Files
             ? typeof(MonoFiles.Pages.MonoFilesPage)
             : typeof(DesktopPage));
+
+        // Показ диалога — после Loaded, через DispatcherQueue (XamlRoot готов).
+        if (assessment.Dialog != Core.RecoveryDialogKind.None)
+        {
+            var pendingRestored = restored;
+            RootGrid.Loaded += (_, _) => DispatcherQueue.TryEnqueue(
+                () => ShowRecoveryDialog(assessment, pendingRestored));
+        }
 
         // Завершение Windows: сохранение сессии + штатное завершение heartbeat
         // (без UI/ожиданий — бюджет выключения не расходуется).
@@ -95,9 +118,9 @@ public sealed partial class ShellWindow : Window
         _overlappedPresenter = AppWindow.Presenter as OverlappedPresenter;
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
 
-        // Сессия: оконный режим восстанавливается, если закрылись в нём
-        // (короткий визуальный скачок fullscreen→оконный — известное поведение 8.2).
-        if (!restored.IsFullScreen)
+        // Сессия: оконный режим восстанавливается только при чистом старте;
+        // при открытом диалоге режим применит выбранное действие (8.3.4).
+        if (applyOnStart && !restored.IsFullScreen)
         {
             ExitFullScreen();
         }
@@ -182,6 +205,164 @@ public sealed partial class ShellWindow : Window
             page == typeof(MonoFiles.Pages.MonoFilesPage) ? MonoPage.Files
             : page == typeof(MonoFiles.Pages.SettingsPage) ? MonoPage.Settings
             : MonoPage.Desktop);
+    }
+
+    // ================== Диалоги восстановления (Stage 8.3.4) ==================
+
+    private bool _recoveryDialogShown;
+
+    /// <summary>Применяет восстановление сессии: страница + режим окна.</summary>
+    private void ApplySessionRestore(RestoredSessionState restored)
+    {
+        var targetType = restored.Page == MonoPage.Files
+            ? typeof(MonoFiles.Pages.MonoFilesPage)
+            : typeof(DesktopPage);
+
+        if (ContentFrame.CurrentSourcePageType != targetType)
+        {
+            ContentFrame.Navigate(targetType);
+        }
+
+        if (restored.IsFullScreen != IsFullScreen)
+        {
+            if (restored.IsFullScreen)
+            {
+                EnterFullScreen();
+            }
+            else
+            {
+                ExitFullScreen();
+            }
+
+            WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
+            _session.UpdateFullScreen(IsFullScreen);
+        }
+    }
+
+    /// <summary>Деградация при недоступном UI: «начать заново», данные не трогаются.</summary>
+    private void DegradeToFreshStart()
+    {
+        try
+        {
+            _session.SuppressWrites = false; // далее обычная запись состояния
+            _session.ClearPendingFilesStartPath();
+            if (ContentFrame.CurrentSourcePageType != typeof(DesktopPage))
+            {
+                ContentFrame.Navigate(typeof(DesktopPage));
+            }
+        }
+        catch (Exception)
+        {
+            // Даже навигация не должна ронять старт.
+        }
+    }
+
+    /// <summary>
+    /// Показ диалога восстановления после Loaded. Все ошибки гасятся:
+    /// недоступный UI не блокирует запуск Mono.
+    /// </summary>
+    private void ShowRecoveryDialog(StartupAssessment assessment, RestoredSessionState restored)
+    {
+        if (_recoveryDialogShown)
+        {
+            return;
+        }
+
+        _recoveryDialogShown = true;
+
+        try
+        {
+            _ = ShowRecoveryDialogAsync(assessment, restored);
+        }
+        catch (Exception)
+        {
+            DegradeToFreshStart();
+        }
+    }
+
+    private async System.Threading.Tasks.Task ShowRecoveryDialogAsync(
+        StartupAssessment assessment, RestoredSessionState restored)
+    {
+        try
+        {
+            var xamlRoot = RootGrid.XamlRoot;
+            if (xamlRoot is null)
+            {
+                DegradeToFreshStart();
+                return;
+            }
+
+            if (assessment.Dialog == RecoveryDialogKind.SafeMode)
+            {
+                var safeDialog = new ContentDialog
+                {
+                    XamlRoot = xamlRoot,
+                    Title = "Mono несколько раз подряд завершился некорректно",
+                    Content = new TextBlock
+                    {
+                        Text = "Можно запуститься в безопасном режиме — без восстановления "
+                               + "предыдущей сессии. Настройки, файлы и закрепления не изменяются.",
+                        TextWrapping = TextWrapping.Wrap,
+                    },
+                    PrimaryButtonText = "Безопасный режим",
+                    CloseButtonText = "Обычный запуск",
+                    DefaultButton = ContentDialogButton.Primary,
+                };
+
+                var result = await safeDialog.ShowAsync();
+                _session.SuppressWrites = false;
+
+                if (result == ContentDialogResult.Primary)
+                {
+                    // Остаёмся в safe mode на рабочем столе (уже применено при старте).
+                    return;
+                }
+
+                _recovery.DisableSafeMode();
+                ApplySessionRestore(restored);
+                return;
+            }
+
+            // Обычный аварийный старт: восстановить сессию или начать заново.
+            var dialog = new ContentDialog
+            {
+                XamlRoot = xamlRoot,
+                Title = "Mono завершился некорректно",
+                Content = new TextBlock
+                {
+                    Text = "Восстановить открытую страницу и папку предыдущего сеанса?",
+                    TextWrapping = TextWrapping.Wrap,
+                },
+                PrimaryButtonText = "Восстановить сессию",
+                CloseButtonText = "Начать заново",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+
+            var choice = await dialog.ShowAsync();
+            _session.SuppressWrites = false;
+
+            if (choice == ContentDialogResult.Primary)
+            {
+                ApplySessionRestore(restored);
+            }
+            else
+            {
+                // Решение владельца: session.json не изменяется и не перезаписывается —
+                // просто не применяем сохранённую папку в этом запуске.
+                _session.ClearPendingFilesStartPath();
+            }
+        }
+        catch (Exception ex)
+        {
+            _session.SuppressWrites = false;
+            // Диалог — вспомогательный UI: сбой не должен мешать работе Mono.
+            Core.CrashReportStore.Write(
+                Core.MonoDataPaths.Default.LogsDirectory,
+                Core.CrashReportKind.StartupRecovery,
+                ex.Message, ex.StackTrace,
+                typeof(App).Assembly.GetName().Version?.ToString() ?? "0.1.0");
+            DegradeToFreshStart();
+        }
     }
 
     private void OnRootGridKeyDown(object sender, KeyRoutedEventArgs e)

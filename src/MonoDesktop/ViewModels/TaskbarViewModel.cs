@@ -4,6 +4,8 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
 using MonoDesktop.Core;
 using MonoDesktop.Messages;
 using MonoDesktop.Models;
@@ -69,6 +71,17 @@ public partial class TaskbarViewModel : ObservableObject
         // Полоса дока: пересборка при изменении окон и фокуса.
         _windowMonitor.WindowsChanged += _ => OnWindowsChanged();
         _windowMonitor.ForegroundChanged += _ => OnForegroundChanged();
+
+        // Safe Mode (Stage 8.3.4): индикатор из RecoveryService.
+        var recovery = App.Services.GetRequiredService<RecoveryService>();
+        ApplySafeMode(recovery.SafeModeActive);
+        recovery.SafeModeChanged += (_, active) => ApplySafeMode(active);
+    }
+
+    private void ApplySafeMode(bool active)
+    {
+        IsSafeMode = active;
+        SafeModeVisibility = active ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void OnWindowsChanged()
@@ -131,6 +144,16 @@ public partial class TaskbarViewModel : ObservableObject
     /// <summary>Язык активной раскладки («ENG»/«РУС»…).</summary>
     [ObservableProperty]
     public partial string LanguageText { get; set; } = string.Empty;
+
+    // ================== Safe Mode (Stage 8.3.4) ==================
+
+    /// <summary>Индикатор безопасного режима (сессия не восстанавливается).</summary>
+    [ObservableProperty]
+    public partial bool IsSafeMode { get; set; }
+
+    /// <summary>Видимость чипа SAFE и пункта меню.</summary>
+    [ObservableProperty]
+    public partial Visibility SafeModeVisibility { get; set; } = Visibility.Collapsed;
 
 
     /// <summary>Синхронизирует положение тумблера с эффективной темой (без применения).</summary>

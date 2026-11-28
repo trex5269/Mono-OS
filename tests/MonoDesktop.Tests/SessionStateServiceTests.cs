@@ -222,4 +222,60 @@ public sealed class SessionStateServiceTests : IDisposable
         Assert.Null(service.PendingFilesStartPath);
         Assert.True(restored.IsFullScreen);
     }
+
+    // ================== «Начать заново» / Safe Mode: read-only (8.3.4) ==================
+
+    [Fact]
+    public void ClearPendingFilesStartPath_does_not_touch_files()
+    {
+        var existingDir = Path.Combine(_dir, "docs");
+        Directory.CreateDirectory(existingDir);
+        SessionStateStore.Save(StorePath, new SessionStateDto(
+            MonoPage.Files, existingDir, IsFullScreen: false, SavedUtc: "now"));
+
+        var service = new SessionStateService(StorePath);
+        service.LoadRestored();
+        Assert.Equal(existingDir, service.PendingFilesStartPath);
+
+        var before = File.ReadAllBytes(StorePath);
+        var beforeBak = File.Exists(StorePath + ".bak")
+            ? File.ReadAllBytes(StorePath + ".bak") : null;
+
+        // Аналог выбора «Начать заново»: очистка pending — только память.
+        service.ClearPendingFilesStartPath();
+
+        Assert.Null(service.PendingFilesStartPath);
+
+        // session.json байт-в-байт не изменён и не удалён.
+        Assert.True(File.Exists(StorePath));
+        Assert.Equal(before, File.ReadAllBytes(StorePath));
+        if (beforeBak is not null)
+        {
+            Assert.Equal(beforeBak, File.ReadAllBytes(StorePath + ".bak"));
+        }
+    }
+
+    [Fact]
+    public void Settings_and_pinned_stores_are_untouched_by_decline_flow()
+    {
+        var settingsPath = Path.Combine(_dir, "settings.json");
+        var pinnedPath = Path.Combine(_dir, "pinned.json");
+        SettingsStore.Save(settingsPath, new SettingsDto(@"C:\Docs"));
+        PinnedAppsStore.Save(pinnedPath,
+            new System.Collections.Generic.List<PinnedAppDto>
+            {
+                new(@"C:\a.exe", "A", "a"),
+            });
+
+        var settingsBefore = File.ReadAllBytes(settingsPath);
+        var pinnedBefore = File.ReadAllBytes(pinnedPath);
+
+        // Полный сценарий отказа/безопасного режима (без UI): чтение + отказ.
+        var service = new SessionStateService(StorePath);
+        service.LoadRestored();
+        service.ClearPendingFilesStartPath();
+
+        Assert.Equal(settingsBefore, File.ReadAllBytes(settingsPath));
+        Assert.Equal(pinnedBefore, File.ReadAllBytes(pinnedPath));
+    }
 }

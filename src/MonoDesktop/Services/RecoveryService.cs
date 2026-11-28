@@ -54,6 +54,53 @@ public sealed class RecoveryService : IDisposable
     /// <summary>Последняя оценка старта (null — ещё не оценивали).</summary>
     public StartupAssessment? LastAssessment { get; private set; }
 
+    /// <summary>
+    /// Активен ли безопасный режим в ТЕКУЩЕМ запуске (Stage 8.3.4).
+    /// Safe Mode = пропуск восстановления сессии; настройки/файлы не меняются.
+    /// </summary>
+    public bool SafeModeActive { get; private set; }
+
+    /// <summary>Смена индикатора Safe Mode (для дока/меню).</summary>
+    public event EventHandler<bool>? SafeModeChanged;
+
+    /// <summary>
+    /// Пользователь выбрал «Обычный запуск» в диалоге Safe Mode (Stage 8.3.4):
+    /// индикатор гаснет, восстановление применяется вызывающей стороной.
+    /// </summary>
+    public void DisableSafeMode()
+    {
+        if (!SafeModeActive)
+        {
+            return;
+        }
+
+        SafeModeActive = false;
+        try
+        {
+            SafeModeChanged?.Invoke(this, false);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private void SetSafeModeActive(bool value)
+    {
+        if (SafeModeActive == value)
+        {
+            return;
+        }
+
+        SafeModeActive = value;
+        try
+        {
+            SafeModeChanged?.Invoke(this, value);
+        }
+        catch (Exception)
+        {
+        }
+    }
+
     /// <summary>Этот процесс владеет heartbeat (false — жив второй экземпляр).</summary>
     public bool OwnsHeartbeat
     {
@@ -115,6 +162,7 @@ public sealed class RecoveryService : IDisposable
                 evaluation.Health, streak, hasSession, safeModeRequested);
 
             LastAssessment = assessment;
+            SetSafeModeActive(assessment.SafeMode);
 
             // Владение heartbeat берём и в safe mode: следующий старт не должен
             // принять текущий (уже контролируемый) запуск за аварию.

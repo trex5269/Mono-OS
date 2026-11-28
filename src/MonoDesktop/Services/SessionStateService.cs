@@ -63,6 +63,13 @@ public sealed class SessionStateService
     public string? PendingFilesStartPath { get; private set; }
 
     /// <summary>
+    /// Отказ от восстановления («Начать заново» / Safe Mode, Stage 8.3.4):
+    /// папка сессии больше не применяется в этом запуске. Файл session.json
+    /// НЕ изменяется, НЕ удаляется и НЕ перезаписывается.
+    /// </summary>
+    public void ClearPendingFilesStartPath() => PendingFilesStartPath = null;
+
+    /// <summary>
     /// Восстановление при старте: чтение session.json + валидация
     /// (<see cref="SessionStateStore.ResolveRestoredState"/>, доступность папки
     /// через Directory.Exists). Никогда не бросает: сбой чтения → состояние
@@ -90,6 +97,19 @@ public sealed class SessionStateService
     }
 
     /// <summary>
+    /// Подавление записи на диск (Stage 8.3.4): пока пользователь не выбрал
+    /// «Восстановить / Начать заново», исходный session.json НЕ перезаписывается.
+    /// Кэш в памяти при этом обновляется как обычно.
+    /// </summary>
+    public bool SuppressWrites
+    {
+        get => _suppressWrites;
+        set => _suppressWrites = value;
+    }
+
+    private volatile bool _suppressWrites;
+
+    /// <summary>
     /// Записывает текущий кэш на диск. Не бросает: недоступный диск/файл
     /// не должен блокировать закрытие Mono или завершение Windows.
     /// </summary>
@@ -103,6 +123,11 @@ public sealed class SessionStateService
 
     private void SaveCurrent()
     {
+        if (_suppressWrites)
+        {
+            return; // исходный снимок сохраняется нетронутым до решения пользователя
+        }
+
         try
         {
             SessionStateStore.Save(_storePath, _current with
