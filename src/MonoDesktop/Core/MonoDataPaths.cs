@@ -35,6 +35,9 @@ public sealed record MonoDataPaths
     /// <summary>Журнал файловых операций Mono Files (Stage 8.4.5).</summary>
     public string OperationsFile => Path.Combine(Root, "operations.json");
 
+    /// <summary>Снимок состояния сессии (Stage 8.2): страница, папка Files, режим окна.</summary>
+    public string SessionFile => Path.Combine(Root, "session.json");
+
     /// <summary>Кэш иконок приложений/окон (Platform/IconCache, PNG-файлы).</summary>
     public string IconsDirectory => Path.Combine(Root, "icons");
 
