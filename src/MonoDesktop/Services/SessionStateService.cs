@@ -3,7 +3,6 @@ using System.IO;
 using MonoDesktop.Core;
 
 namespace MonoDesktop.Services;
-
 /// <summary>
 /// Состояние сессии Mono (Stage 8.2): кэш последнего снимка + атомарная запись
 /// в session.json (VersionedFile/AtomicFile — все гарантии 8.4).
@@ -52,6 +51,40 @@ public sealed class SessionStateService
         {
             _current = _current with { IsFullScreen = isFullScreen };
             SaveCurrent();
+        }
+    }
+
+    /// <summary>
+    /// Стартовая папка Mono Files из восстановленной сессии (Stage 8.2.3).
+    /// Приоритет над стартовой папкой из настроек (решение владельца);
+    /// null — сессии нет/папка недоступна → настройки. Читается конструктором
+    /// FilesViewModel единожды при создании VM.
+    /// </summary>
+    public string? PendingFilesStartPath { get; private set; }
+
+    /// <summary>
+    /// Восстановление при старте: чтение session.json + валидация
+    /// (<see cref="SessionStateStore.ResolveRestoredState"/>, доступность папки
+    /// через Directory.Exists). Никогда не бросает: сбой чтения → состояние
+    /// по умолчанию (Рабочий стол, полноэкранный, папка из настроек).
+    /// wasUncleanShutdown пока false — в 8.3 заменится на heartbeat-детект
+    /// без изменения формата (задел заложен в Core).
+    /// </summary>
+    public RestoredSessionState LoadRestored()
+    {
+        try
+        {
+            var resolved = SessionStateStore.ResolveRestoredState(
+                SessionStateStore.Load(_storePath),
+                path => path is not null && Directory.Exists(path));
+
+            PendingFilesStartPath = resolved.FilesPath;
+            return resolved;
+        }
+        catch (Exception)
+        {
+            PendingFilesStartPath = null;
+            return new RestoredSessionState(MonoPage.Desktop, null, IsFullScreen: true);
         }
     }
 

@@ -133,4 +133,93 @@ public sealed class SessionStateServiceTests : IDisposable
         watcher!.Dispose();
         watcher.Dispose(); // повторный Dispose безопасен
     }
+
+    // ================== Восстановление (Stage 8.2.3) ==================
+
+    [Fact]
+    public void LoadRestored_without_file_defaults_to_desktop_fullscreen()
+    {
+        var service = new SessionStateService(StorePath);
+
+        var restored = service.LoadRestored();
+
+        Assert.Equal(MonoPage.Desktop, restored.Page);
+        Assert.Null(restored.FilesPath);
+        Assert.Null(service.PendingFilesStartPath);
+        Assert.True(restored.IsFullScreen);
+    }
+
+    [Fact]
+    public void LoadRestored_files_page_with_existing_dir_restores_path()
+    {
+        var existingDir = Path.Combine(_dir, "docs");
+        Directory.CreateDirectory(existingDir);
+        SessionStateStore.Save(StorePath, new SessionStateDto(
+            MonoPage.Files, existingDir, IsFullScreen: false, SavedUtc: "now"));
+
+        var service = new SessionStateService(StorePath);
+        var restored = service.LoadRestored();
+
+        Assert.Equal(MonoPage.Files, restored.Page);
+        Assert.Equal(existingDir, restored.FilesPath);
+        Assert.Equal(existingDir, service.PendingFilesStartPath); // приоритет над настройками
+        Assert.False(restored.IsFullScreen);
+    }
+
+    [Fact]
+    public void LoadRestored_missing_dir_falls_back_to_settings_folder()
+    {
+        SessionStateStore.Save(StorePath, new SessionStateDto(
+            MonoPage.Files, @"C:\mono-no-such-dir-42", IsFullScreen: true, SavedUtc: "now"));
+
+        var service = new SessionStateService(StorePath);
+        var restored = service.LoadRestored();
+
+        // Страница Files сохранена, но папка недоступна → настройки (FilesPath=null).
+        Assert.Equal(MonoPage.Files, restored.Page);
+        Assert.Null(restored.FilesPath);
+        Assert.Null(service.PendingFilesStartPath);
+    }
+
+    [Fact]
+    public void LoadRestored_drives_pseudo_path_is_restored()
+    {
+        SessionStateStore.Save(StorePath, new SessionStateDto(
+            MonoPage.Files, "::{Drives}", IsFullScreen: true, SavedUtc: "now"));
+
+        var service = new SessionStateService(StorePath);
+        var restored = service.LoadRestored();
+
+        Assert.Equal("::{Drives}", restored.FilesPath);
+        Assert.Equal("::{Drives}", service.PendingFilesStartPath);
+    }
+
+    [Fact]
+    public void LoadRestored_desktop_session_does_not_override_files_folder()
+    {
+        var existingDir = Path.Combine(_dir, "stale");
+        Directory.CreateDirectory(existingDir);
+        SessionStateStore.Save(StorePath, new SessionStateDto(
+            MonoPage.Desktop, existingDir, IsFullScreen: false, SavedUtc: "now"));
+
+        var service = new SessionStateService(StorePath);
+        var restored = service.LoadRestored();
+
+        Assert.Equal(MonoPage.Desktop, restored.Page);
+        Assert.Null(restored.FilesPath);
+        Assert.Null(service.PendingFilesStartPath);
+    }
+
+    [Fact]
+    public void LoadRestored_corrupt_file_falls_back_to_defaults_without_throwing()
+    {
+        File.WriteAllText(StorePath, "{broken");
+
+        var service = new SessionStateService(StorePath);
+        var restored = service.LoadRestored();
+
+        Assert.Equal(MonoPage.Desktop, restored.Page);
+        Assert.Null(service.PendingFilesStartPath);
+        Assert.True(restored.IsFullScreen);
+    }
 }

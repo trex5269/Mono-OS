@@ -57,17 +57,28 @@ public sealed partial class ShellWindow : Window
             .Initialize(themeRoot: RootGrid, dispatcherQueue: DispatcherQueue.GetForCurrentThread());
         App.Services.GetRequiredService<MonoSettingsService>().Initialize();
 
-        ContentFrame.Navigate(typeof(DesktopPage));
-
-        // Сессия (Stage 8.2): начальное состояние + отслеживание навигации.
-        _session.UpdateFullScreen(isFullScreen: true);
+        // Сессия (Stage 8.2.3): восстановление страницы/папки/режима.
+        // Решения владельца: только Desktop/Files, fullscreen по сессии,
+        // папка Files имеет приоритет над стартовой из настроек.
+        var restored = _session.LoadRestored();
         ContentFrame.Navigated += OnFrameNavigated;
+        ContentFrame.Navigate(restored.Page == MonoPage.Files
+            ? typeof(MonoFiles.Pages.MonoFilesPage)
+            : typeof(DesktopPage));
 
         // Завершение Windows: только запись кэша сессии (без UI/ожиданий).
         _sessionEndWatcher = Platform.SessionEndWatcher.TryCreate(_session.Save);
 
         _overlappedPresenter = AppWindow.Presenter as OverlappedPresenter;
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+
+        // Сессия: оконный режим восстанавливается, если закрылись в нём
+        // (короткий визуальный скачок fullscreen→оконный — известное поведение 8.2).
+        if (!restored.IsFullScreen)
+        {
+            ExitFullScreen();
+        }
+        _session.UpdateFullScreen(IsFullScreen);
 
         WeakReferenceMessenger.Default.Register<ToggleFullScreenRequest>(
             this, (recipient, _) => ((ShellWindow)recipient).ToggleFullScreen());

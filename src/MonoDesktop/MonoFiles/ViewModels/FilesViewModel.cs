@@ -36,7 +36,9 @@ public partial class FilesViewModel : ObservableObject
         _archiveService = archiveService;
         _session = session;
         Entries = new ObservableCollection<FileSystemEntry>();
-        CurrentPath = settings.FilesStartFolder;
+
+        // Стартовая папка: восстановленная из сессии (приоритет) или из настроек (Stage 8.2.3).
+        CurrentPath = session.PendingFilesStartPath ?? settings.FilesStartFolder;
     }
 
     private readonly SessionStateService _session;
