@@ -136,6 +136,9 @@ public partial class App : Application
         services.AddSingleton<ClockWidgetViewModel>();
         services.AddSingleton<AboutViewModel>();
 
+        // Встроенные приложения Mono (Stage 9.2+)
+        services.AddSingleton<MonoFiles.ViewModels.CalculatorViewModel>();
+
         return services.BuildServiceProvider();
     }
 

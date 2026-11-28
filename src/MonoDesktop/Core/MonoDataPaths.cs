@@ -47,6 +47,9 @@ public sealed record MonoDataPaths
     /// <summary>Ярлыки рабочего стола Mono (Stage 9.1).</summary>
     public string DesktopShortcutsFile => Path.Combine(Root, "desktop.json");
 
+    /// <summary>История вычислений Mono Calculator (Stage 9.2).</summary>
+    public string CalculatorHistoryFile => Path.Combine(Root, "calculator-history.json");
+
     /// <summary>Кэш иконок приложений/окон (Platform/IconCache, PNG-файлы).</summary>
     public string IconsDirectory => Path.Combine(Root, "icons");
 

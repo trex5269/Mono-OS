@@ -89,6 +89,13 @@ public static class DockStripBuilder
     /// </summary>
     public static bool MatchesRunning(string launchPath, string windowExePath, string windowProcessName)
     {
+        // Встроенные приложения Mono живут внутри оболочки, а не отдельным
+        // процессом: не сопоставляем их с чужими окнами по имени процесса.
+        if (MonoAppCatalog.IsMonoApp(launchPath))
+        {
+            return false;
+        }
+
         var normalizedLaunch = PinnedAppsStore.NormalizeKey(launchPath);
 
         if (!string.IsNullOrWhiteSpace(windowExePath)

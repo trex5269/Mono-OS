@@ -41,6 +41,9 @@ public sealed class DockChipItem
     public string Initial
         => string.IsNullOrWhiteSpace(Name) ? "?" : Name.Trim()[..1].ToUpperInvariant();
 
+    /// <summary>Глиф встроенного приложения Mono (Stage 9.2); пусто — нет.</summary>
+    public string Glyph => MonoAppCatalog.Find(LaunchPath)?.Glyph ?? string.Empty;
+
     public Microsoft.UI.Xaml.Media.ImageSource? Icon { get; }
 
     public bool IsPinned { get; }
@@ -50,6 +53,9 @@ public sealed class DockChipItem
     public bool IsActive { get; }
 
     public int WindowCount { get; }
+
+    /// <summary>Встроенное приложение Mono: чип без окна открывается в оболочке.</summary>
+    public bool IsMonoApp => MonoAppCatalog.IsMonoApp(LaunchPath);
 
     /// <summary>Можно ли запустить (закрепление без окна).</summary>
     public bool CanLaunch => WindowKey is null;
@@ -66,8 +72,12 @@ public sealed class DockChipItem
     public Visibility IconVisibility
         => Icon is null ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>Глиф вместо иконки/буквы (встроенные приложения Mono).</summary>
+    public Visibility GlyphVisibility
+        => Icon is null && Glyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
     public Visibility FallbackVisibility
-        => Icon is null ? Visibility.Visible : Visibility.Collapsed;
+        => Icon is null && Glyph.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Индикатор запущенного окна (полоска снизу).</summary>
     public Visibility RunningIndicatorVisibility

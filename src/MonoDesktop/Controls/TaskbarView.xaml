@@ -66,6 +66,7 @@
                 Command="{x:Bind ViewModel.ToggleFullScreenCommand}"/>
             <MenuFlyoutSeparator/>
             <MenuFlyoutItem Text="Приложения" Click="OnAppsClick"/>
+            <MenuFlyoutItem Text="Калькулятор" Click="OnCalculatorClick"/>
             <MenuFlyoutItem Text="Файлы" Click="OnFilesClick"/>
             <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
             <MenuFlyoutItem Text="Настройки" Click="OnSettingsClick"/>
@@ -157,6 +158,13 @@
                       Width="18" Height="18"
                       HorizontalAlignment="Center" VerticalAlignment="Center"
                       Visibility="{x:Bind IconVisibility, Mode=OneWay}"/>
+                  <TextBlock
+                      Text="{x:Bind Glyph}"
+                      FontFamily="Segoe MDL2 Assets"
+                      FontSize="13"
+                      Foreground="{ThemeResource MonoText1Brush}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Visibility="{x:Bind GlyphVisibility, Mode=OneWay}"/>
                   <TextBlock
                       Text="{x:Bind Initial}"
                       FontSize="12" FontWeight="SemiBold"

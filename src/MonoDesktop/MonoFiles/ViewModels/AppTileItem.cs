@@ -17,6 +17,9 @@ public partial class AppTileItem : ObservableObject
 
     public string Initial => Entry.Initial;
 
+    /// <summary>Глиф встроенного приложения Mono (пусто — рисуем Initial).</summary>
+    public string Glyph => Entry.Glyph;
+
     public ImageSource? Icon { get; }
 
     public AppTileItem(AppEntry entry)
@@ -28,8 +31,14 @@ public partial class AppTileItem : ObservableObject
     public Visibility IconVisibility
         => Icon is null ? Visibility.Collapsed : Visibility.Visible;
 
+    public bool HasGlyph => string.IsNullOrEmpty(Entry.Glyph) is false;
+    /// <summary>Глиф вместо монограммы (встроенные приложения Mono).</summary>
+    public Visibility GlyphVisibility
+        => Icon is null && HasGlyph ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Монограмма: только когда нет ни иконки, ни глифа.</summary>
     public Visibility FallbackVisibility
-        => Icon is null ? Visibility.Visible : Visibility.Collapsed;
+        => Icon is null && !HasGlyph ? Visibility.Visible : Visibility.Collapsed;
 
     private static ImageSource? LoadIcon(string iconPath)
     {

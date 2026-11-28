@@ -201,6 +201,15 @@ public partial class TaskbarViewModel : ObservableObject
     {
         try
         {
+            // Встроенное приложение Mono (Stage 9.2) открывается в оболочке.
+            if (chip.IsMonoApp)
+            {
+                WeakReferenceMessenger.Default.Send(
+                    new Messages.OpenMonoAppMessage(chip.LaunchPath));
+                StatusText = string.Empty;
+                return;
+            }
+
             var ok = await AppLauncher.LaunchAsync("Shell", chip.LaunchPath);
             StatusText = ok ? string.Empty : $"Не удалось запустить «{chip.Name}».";
         }
@@ -345,6 +354,13 @@ public partial class TaskbarViewModel : ObservableObject
     }
 
     /// <summary>Пересборка полосы из закреплений и живых окон.</summary>
+    /// <summary>
+    /// Немедленная перестройка полосы дока. Нужна после закрепления из
+    /// лаунчера: оконных событий в этот момент не происходит, поэтому без
+    /// явного вызова чип появлялся бы только при следующем изменении окон.
+    /// </summary>
+    public void RefreshDock() => _ = RebuildStripAsync();
+
     private async System.Threading.Tasks.Task RebuildStripAsync()
     {
         try

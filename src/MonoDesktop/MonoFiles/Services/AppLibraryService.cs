@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using CommunityToolkit.Mvvm.Messaging;
 using MonoDesktop.Core;
 using MonoDesktop.Platform;
 
@@ -11,12 +12,13 @@ namespace MonoDesktop.MonoFiles.Services;
 /// Обычный класс (не record): XAML-компилятор WinUI падает на x:Bind по records.</summary>
 public sealed class AppEntry
 {
-    public AppEntry(string id, string name, string kind, string iconPath)
+    public AppEntry(string id, string name, string kind, string iconPath, string glyph = "")
     {
         Id = id;
         Name = name;
         Kind = kind;
         IconPath = iconPath;
+        Glyph = glyph;
     }
 
     public string Id { get; }
@@ -26,7 +28,10 @@ public sealed class AppEntry
     /// <summary>Путь к PNG в кэше иконок; пустая строка — иконки нет.</summary>
     public string IconPath { get; }
 
-    /// <summary>true — иконка есть (иначе UI рисует моно-чип с первой буквой).</summary>
+    /// <summary>Глиф Segoe MDL2 Assets для встроенных приложений Mono (пусто — нет).</summary>
+    public string Glyph { get; }
+
+    /// <summary>true — иконка есть (иначе UI рисует глиф или моно-чип с буквой).</summary>
     public bool HasIcon => !string.IsNullOrEmpty(IconPath);
 
     /// <summary>Первая буква имени для fallback-чипа без иконки.</summary>
@@ -48,7 +53,8 @@ public sealed class AppLibraryService
 
     /// <summary>
     /// Загружает библиотеку: кэш (если есть и не форсим) → иначе полное
-    /// обнаружение. Список готов для UI.
+    /// обнаружение. Список готов для UI. Встроенные приложения Mono
+    /// (Stage 9.2) всегда идут первыми — они не зависят от диска.
     /// </summary>
     public async System.Threading.Tasks.Task<IReadOnlyList<AppEntry>> GetCatalogAsync(bool forceRefresh = false)
     {
@@ -64,10 +70,8 @@ public sealed class AppLibraryService
             var cached = AppCatalogCache.Load(cachePath);
             if (cached is not null)
             {
-                _catalog = cached
-                    .Select(dto => new AppEntry(dto.Id, dto.Name, dto.Kind, dto.IconPath ?? string.Empty))
-                    .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
+                _catalog = MergeBuiltIn(cached
+                    .Select(dto => new AppEntry(dto.Id, dto.Name, dto.Kind, dto.IconPath ?? string.Empty)));
                 return _catalog;
             }
         }
@@ -91,21 +95,51 @@ public sealed class AppLibraryService
         var deduped = AppCatalogCache.DedupeByName(dtos);
         AppCatalogCache.Save(cachePath, deduped);
 
-        _catalog = deduped
-            .Select(dto => new AppEntry(dto.Id, dto.Name, dto.Kind, dto.IconPath ?? string.Empty))
-            .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        _catalog = MergeBuiltIn(deduped
+            .Select(dto => new AppEntry(dto.Id, dto.Name, dto.Kind, dto.IconPath ?? string.Empty)));
 
         return _catalog;
+    }
+
+    /// <summary>
+    /// Встроенные приложения Mono + обнаруженные (по имени, без дублей).
+    /// Встроенные имеют приоритет и стабильный порядок.
+    /// </summary>
+    private static List<AppEntry> MergeBuiltIn(IEnumerable<AppEntry> discovered)
+    {
+        var result = MonoAppCatalog.All
+            .Select(app => new AppEntry(app.Id, app.Name, MonoAppCatalog.Kind,
+                iconPath: string.Empty, glyph: app.Glyph))
+            .ToList();
+
+        var builtInNames = new HashSet<string>(
+            result.Select(e => e.Name), StringComparer.OrdinalIgnoreCase);
+
+        result.AddRange(discovered
+            .Where(e => !builtInNames.Contains(e.Name))
+            .OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase));
+
+        return result;
     }
 
     /// <summary>Фильтр каталога по подстроке имени (пустой запрос — всё).</summary>
     public static IEnumerable<AppEntry> Search(IEnumerable<AppEntry> catalog, string? query)
         => catalog.Where(entry => MonoPathMatcher.Matches(entry.Name, query));
 
-    /// <summary>Запуск приложения. true — успешно.</summary>
+    /// <summary>
+    /// Запуск приложения. Встроенные приложения Mono открываются страницей
+    /// внутри оболочки (сообщение), остальные — процессом Windows.
+    /// </summary>
     public Task<bool> LaunchAsync(AppEntry entry)
-        => AppLauncher.LaunchAsync(entry.Kind, entry.Id);
+    {
+        if (MonoAppCatalog.IsMonoApp(entry.Id) || entry.Kind == MonoAppCatalog.Kind)
+        {
+            WeakReferenceMessenger.Default.Send(new MonoDesktop.Messages.OpenMonoAppMessage(entry.Id));
+            return Task.FromResult(true);
+        }
+
+        return AppLauncher.LaunchAsync(entry.Kind, entry.Id);
+    }
 
     private static string GetCachePath()
         => MonoDataPaths.Default.AppCatalogFile;

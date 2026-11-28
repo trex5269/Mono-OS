@@ -190,6 +190,13 @@
                               HorizontalAlignment="Center" VerticalAlignment="Center"
                               Visibility="{x:Bind IconVisibility, Mode=OneWay}"/>
                           <TextBlock
+                              Text="{x:Bind Glyph}"
+                              Visibility="{x:Bind GlyphVisibility, Mode=OneWay}"
+                              FontFamily="Segoe MDL2 Assets"
+                              FontSize="20"
+                              Foreground="{ThemeResource MonoText1Brush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <TextBlock
                               Text="{x:Bind Initial}"
                               Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"
                               FontSize="16" FontWeight="SemiBold"

@@ -41,6 +41,16 @@ public sealed class DockService
             return;
         }
 
+        // Встроенное приложение Mono (Stage 9.2): имя из каталога, PNG нет —
+        // чип UI нарисует глиф. IconKey хранит путь запуска (как у остальных).
+        var monoApp = MonoAppCatalog.Find(launchPath);
+        if (monoApp is not null)
+        {
+            pinned.Add(new PinnedItem(launchPath, monoApp.Name, string.Empty));
+            Save(pinned);
+            return;
+        }
+
         var name = Path.GetFileNameWithoutExtension(launchPath);
         var iconPath = _iconCache.GetPathForExe(launchPath)
             ?? (IconCache.ExtractIconPngFromShell(launchPath) is { } png

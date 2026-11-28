@@ -41,11 +41,21 @@ public sealed partial class DesktopIconItem : ObservableObject
     public string Initial => string.IsNullOrWhiteSpace(Name)
         ? "?" : Name.Trim()[..1].ToUpperInvariant();
 
+    /// <summary>Глиф встроенного приложения Mono (пусто — нет).</summary>
+    public string Glyph
+        => MonoAppCatalog.Find(Shortcut.Target)?.Glyph ?? string.Empty;
+
+    public bool HasGlyph => Glyph.Length > 0;
+
     public Visibility IconVisibility
         => Icon is null ? Visibility.Collapsed : Visibility.Visible;
 
+    /// <summary>Глиф вместо монограммы (встроенные приложения Mono).</summary>
+    public Visibility GlyphVisibility
+        => Icon is null && HasGlyph ? Visibility.Visible : Visibility.Collapsed;
+
     public Visibility FallbackVisibility
-        => Icon is null ? Visibility.Visible : Visibility.Collapsed;
+        => Icon is null && !HasGlyph ? Visibility.Visible : Visibility.Collapsed;
 
     private static ImageSource? LoadIcon(DesktopShortcutDto shortcut)
     {

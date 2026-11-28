@@ -151,6 +151,11 @@ public sealed partial class ShellWindow : Window
         WeakReferenceMessenger.Default.Register<ToggleSwitcherMessage>(
             this, (recipient, _) => ((ShellWindow)recipient).ToggleSwitcher());
 
+        // Встроенные приложения Mono (Stage 9.2): Id → страница оболочки.
+        WeakReferenceMessenger.Default.Register<OpenMonoAppMessage>(
+            this, (recipient, message) =>
+                ((ShellWindow)recipient).OpenMonoApp(message.AppId));
+
         // Приложение запущено из лаунчера — закрываем сетку.
         AppLibraryViewModel.AppLaunched += (_, _) => HideAppLibrary();
 
@@ -476,8 +481,11 @@ public sealed partial class ShellWindow : Window
                 : tile.Entry.Id;
 
             App.Services.GetRequiredService<Services.DockService>().Pin(launchPath);
-            App.Services.GetRequiredService<TaskbarViewModel>().StatusText =
-                $"«{tile.Entry.Name}» закреплено в Dock.";
+
+            // Полоса дока перестраивается сразу (оконных событий здесь нет).
+            var taskbar = App.Services.GetRequiredService<TaskbarViewModel>();
+            taskbar.StatusText = $"«{tile.Entry.Name}» закреплено в Dock.";
+            taskbar.RefreshDock();
             HideAppLibrary();
         }
         catch (Exception ex)
@@ -504,6 +512,37 @@ public sealed partial class ShellWindow : Window
             ContentFrame.Navigate(typeof(DesktopPage));
         }
     }
+
+    // ================== Встроенные приложения Mono (Stage 9.2) ==================
+
+    /// <summary>
+    /// Открывает встроенное приложение в рабочей области. Неизвестный Id
+    /// (например, ярлык от будущей версии) не роняет оболочку: сообщение
+    /// уходит в строку состояния панели задач.
+    /// </summary>
+    private void OpenMonoApp(string appId)
+    {
+        var target = ResolveMonoAppPage(appId);
+        if (target is null)
+        {
+            App.Services.GetRequiredService<TaskbarViewModel>().StatusText =
+                $"Приложение «{appId}» недоступно в этой версии Mono.";
+            return;
+        }
+
+        if (ContentFrame.CurrentSourcePageType != target)
+        {
+            ContentFrame.Navigate(target);
+        }
+    }
+
+    /// <summary>Id встроенного приложения → тип страницы; null — неизвестный Id.</summary>
+    private static Type? ResolveMonoAppPage(string appId)
+        => appId switch
+        {
+            MonoAppCatalog.CalculatorId => typeof(MonoFiles.Pages.CalculatorPage),
+            _ => null,
+        };
 
     /// <summary>Переключает полноэкранный/оконный режим и уведомляет панель задач.</summary>
     private void ToggleFullScreen()
