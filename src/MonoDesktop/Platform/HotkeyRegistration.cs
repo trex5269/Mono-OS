@@ -6,8 +6,11 @@ namespace MonoDesktop.Platform;
 
 /// <summary>
 /// Глобальная регистрация горячих клавиш через RegisterHotKey на
-/// message-only окне (безопасный механизм: не хук клавиатуры, системные
-/// комбинации не затрагиваются, кроме зарегистрированных нами).
+/// message-only окне (безопасный механизм: не хук клавиатуры).
+///
+/// ВАЖНО: Alt+Tab зарезервирован системой Windows (RegisterHotKey
+/// возвращает error 1409 ERROR_HOTKEY_ALREADY_REGISTERED даже без Mono —
+/// проверено диагностикой), поэтому свитчер вешается на Ctrl+Alt+T.
 /// Если комбинация занята другим приложением — регистрация вернёт null,
 /// UI должен иметь fallback-вход (кнопки/меню).
 /// </summary>
@@ -29,20 +32,21 @@ public sealed class HotkeyRegistration : IDisposable
     public event Action<int>? HotkeyPressed;
 
     /// <summary>
-    /// Регистрирует Alt+Tab → свитчер окон. Возвращает registration или null
-    /// (комбинация занята / отказ API) — UI должен иметь fallback-вход.
+    /// Регистрирует Ctrl+Alt+T → свитчер окон (Alt+Tab зарезервирован Windows).
+    /// Возвращает registration или null (комбинация занята) — UI должен иметь
+    /// fallback-вход.
     /// </summary>
-    public static HotkeyRegistration? TryRegisterAltTabSwitcher()
+    public static HotkeyRegistration? TryRegisterSwitcherHotkey()
     {
         var window = MessageWindow.GetOrCreate();
 
         if (!NativeMethods.RegisterHotKey(
                 window.Handle, IdSwitchWindows,
-                MOD_ALT | MOD_NOREPEAT, NativeMethods.VK_TAB))
+                MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, NativeMethods.VK_T))
         {
             var error = Marshal.GetLastWin32Error();
             System.Diagnostics.Debug.WriteLine(
-                $"[Hotkey] Alt+Tab register failed (error {error}) — fallback mode.");
+                $"[Hotkey] Ctrl+Alt+T register failed (error {error}) — fallback mode.");
             return null;
         }
 
@@ -72,7 +76,7 @@ public sealed class HotkeyRegistration : IDisposable
 
     private static class NativeMethods
     {
-        public const uint VK_TAB = 0x09;
+        public const uint VK_T = 0x54;
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool RegisterHotKey(

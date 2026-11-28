@@ -81,9 +81,9 @@ public sealed partial class ShellWindow : Window
         // Переключатель окон: активировано окно — свитчер закрывается.
         SwitcherViewModel.WindowActivated += (_, _) => HideSwitcher();
 
-        // Alt+Tab → свитчер Mono (RegisterHotKey на message-only окне,
-        // без хуков клавиатуры). Событие из фонового потока — маршалинг на UI.
-        _hotkey = HotkeyRegistration.TryRegisterAltTabSwitcher();
+        // Ctrl+Alt+T → свитчер Mono (Alt+Tab зарезервирован системой Windows —
+        // RegisterHotKey на него возвращает error 1409, проверено диагностикой).
+        _hotkey = HotkeyRegistration.TryRegisterSwitcherHotkey();
         if (_hotkey is not null)
         {
             var dispatcher = DispatcherQueue.GetForCurrentThread();

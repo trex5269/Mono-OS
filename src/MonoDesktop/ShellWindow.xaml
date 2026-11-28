@@ -54,7 +54,7 @@
               Style="{StaticResource MonoSubtitle}"
               Foreground="{ThemeResource MonoText1Brush}"/>
           <TextBlock
-              Text="← → ↑ ↓ — выбор · Enter — перейти · Esc — закрыть"
+              Text="Ctrl+Alt+T — открыть/закрыть · ← → ↑ ↓ — выбор · Enter — перейти · Esc — закрыть"
               Style="{StaticResource MonoCaption}"/>
           <GridView
               x:Name="SwitcherGrid"
