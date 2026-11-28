@@ -17,6 +17,8 @@ public sealed class WindowMonitorService : IDisposable
 {
     private const int SnapshotIntervalMs = 1500;
 
+    private readonly IconCache _iconCache = new();
+
     private DispatcherQueueTimer? _timer;
     private DispatcherQueue? _dispatcherQueue;
     private List<WindowInfo> _windows = new();
@@ -75,9 +77,17 @@ public sealed class WindowMonitorService : IDisposable
 
                 var windows = candidates
                     .Where(c => WindowFilterRules.ShouldShow(c, ownProcessName))
-                    .Select(c => new WindowInfo(
-                        c.Hwnd, c.Title, c.ProcessName,
-                        IconKey: c.ProcessName.ToLowerInvariant()))
+                    .Select(c =>
+                    {
+                        // Иконка извлекается один раз на exe и кэшируется на диске.
+                        var iconPath = _iconCache.GetPathForExe(c.ExePath)
+                            ?? string.Empty;
+                        return new WindowInfo(
+                            c.Hwnd, c.Title, c.ProcessName,
+                            IconKey: c.ExePath.ToLowerInvariant(),
+                            ExePath: c.ExePath,
+                            IconPath: iconPath);
+                    })
                     .OrderBy(w => w.Title, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 

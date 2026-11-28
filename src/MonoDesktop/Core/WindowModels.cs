@@ -9,6 +9,7 @@ public sealed record WindowCandidate(
     string Title,
     string ProcessName,
     string ClassName,
+    string ExePath,
     bool IsVisible,
     bool IsCloaked,
     bool IsToolWindow,
@@ -19,7 +20,9 @@ public sealed record WindowInfo(
     nint Hwnd,
     string Title,
     string ProcessName,
-    string IconKey)
+    string IconKey,
+    string ExePath,
+    string IconPath)
 {
     /// <summary>Ключ для дифа и связывания — уникален на окно.</summary>
     public long Key => Hwnd.ToInt64();

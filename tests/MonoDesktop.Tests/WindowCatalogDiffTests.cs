@@ -5,7 +5,12 @@ namespace MonoDesktop.Tests;
 public class WindowCatalogDiffTests
 {
     private static WindowInfo W(long hwnd, string title)
-        => new(new IntPtr(hwnd), title, "notepad", "notepad");
+        => new(new IntPtr(hwnd), title, "notepad", "notepad",
+               @"C:\Windows
+otepad.exe",
+               System.IO.Path.Combine(
+                   System.IO.Path.GetTempPath(),
+                   "mono_icons", "notepad_" + hwnd + ".png"));
 
     [Fact]
     public void Added_windows_are_detected()

@@ -63,7 +63,7 @@ public partial class TaskbarViewModel : ObservableObject
             Windows = new ObservableCollection<TaskbarWindowItem>(
                 windows.Select(w =>
                 {
-                    var item = new TaskbarWindowItem(w.Hwnd, w.Title);
+                    var item = new TaskbarWindowItem(w.Hwnd, w.Title, w.IconPath);
                     if (previous.TryGetValue(w.Hwnd, out var old))
                     {
                         item.IsActive = old.IsActive;

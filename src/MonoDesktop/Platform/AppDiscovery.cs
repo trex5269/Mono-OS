@@ -216,6 +216,34 @@ public sealed class IconCache
         return file;
     }
 
+    /// <summary>
+    /// PNG-иконка exe-файла: дисковый кэш по SHA256(путь), извлечение при
+    /// первом обращении (SHGetFileInfo). null — извлечь не удалось.
+    /// </summary>
+    public string? GetPathForExe(string exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
+        {
+            return null;
+        }
+
+        var file = Path.Combine(
+            _cacheDirectory, MonoHash.Sha256Hex(exePath.ToLowerInvariant()) + ".png");
+
+        if (!File.Exists(file))
+        {
+            var png = ExtractIconPngFromShell(exePath);
+            if (png is null)
+            {
+                return null;
+            }
+
+            File.WriteAllBytes(file, png);
+        }
+
+        return file;
+    }
+
     /// <summary>Извлекает иконку из exe/lnk (SHGetFileInfo) как PNG-байты.</summary>
     public static byte[]? ExtractIconPngFromShell(string shellPath)
     {

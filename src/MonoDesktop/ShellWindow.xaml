@@ -73,16 +73,24 @@
                     AutomationProperties.Name="{x:Bind Title}"
                     Click="OnSwitcherTileClick">
                   <StackPanel Orientation="Horizontal" Spacing="12">
-                    <Border
-                        Width="40" Height="40"
-                        CornerRadius="{StaticResource MonoRadiusS}"
-                        Background="{ThemeResource MonoAccentBrush}">
-                      <TextBlock
-                          Text="{x:Bind Initial}"
-                          FontSize="18" FontWeight="SemiBold"
-                          Foreground="{ThemeResource MonoAccentTextBrush}"
-                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <Grid Width="40" Height="40">
+                      <Image
+                          Source="{x:Bind Icon, Mode=OneWay}"
+                          Width="36" Height="36"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Visibility="{x:Bind IconVisibility, Mode=OneWay}"/>
+                      <Border
+                          Width="40" Height="40"
+                          CornerRadius="{StaticResource MonoRadiusS}"
+                          Background="{ThemeResource MonoAccentBrush}"
+                          Visibility="{x:Bind FallbackVisibility, Mode=OneWay}">
+                        <TextBlock
+                            Text="{x:Bind Initial}"
+                            FontSize="18" FontWeight="SemiBold"
+                            Foreground="{ThemeResource MonoAccentTextBrush}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                    </Grid>
                     <TextBlock
                         Text="{x:Bind Title}"
                         FontSize="13"

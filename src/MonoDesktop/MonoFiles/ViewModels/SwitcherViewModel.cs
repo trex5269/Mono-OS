@@ -11,6 +11,14 @@ namespace MonoDesktop.MonoFiles.ViewModels;
 /// <summary>Плитка окна в свитчере.</summary>
 public sealed class SwitcherTileItem
 {
+    public Microsoft.UI.Xaml.Media.ImageSource? Icon { get; }
+
+    public Microsoft.UI.Xaml.Visibility IconVisibility
+        => Icon is null ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
+
+    public Microsoft.UI.Xaml.Visibility FallbackVisibility
+        => Icon is null ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
     public SwitcherTileItem(WindowInfo window)
     {
         Hwnd = window.Hwnd.ToInt64();
@@ -18,6 +26,17 @@ public sealed class SwitcherTileItem
         Initial = string.IsNullOrWhiteSpace(window.Title)
             ? "?"
             : window.Title.Trim()[..1].ToUpperInvariant();
+
+        try
+        {
+            Icon = string.IsNullOrEmpty(window.IconPath) || !System.IO.File.Exists(window.IconPath)
+                ? null
+                : new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(window.IconPath));
+        }
+        catch
+        {
+            Icon = null;
+        }
     }
 
     public long Hwnd { get; }

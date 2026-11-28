@@ -14,7 +14,9 @@ public class WindowFilterRulesTests
         bool isCloaked = false,
         bool isToolWindow = false,
         bool isAppWindow = false)
-        => new(42, title, processName, className, isVisible, isCloaked, isToolWindow, isAppWindow);
+        => new(42, title, processName, className, @"C:\Windows
+otepad.exe",
+               isVisible, isCloaked, isToolWindow, isAppWindow);
 
     [Fact]
     public void Normal_window_is_shown()

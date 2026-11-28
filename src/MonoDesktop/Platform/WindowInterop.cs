@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.IO;
 using System.Text;
 using MonoDesktop.Core;
 
@@ -32,7 +33,7 @@ public static class WindowInterop
     public static WindowCandidate GetCandidate(IntPtr hWnd, string ownProcessName)
     {
         var title = GetWindowTitle(hWnd);
-        var processName = GetProcessName(hWnd);
+        var (processName, exePath) = GetProcessIdentity(hWnd);
         var className = GetClassName(hWnd);
         var visible = IsWindowVisible(hWnd);
         var cloaked = IsCloaked(hWnd);
@@ -47,6 +48,7 @@ public static class WindowInterop
             title,
             processName,
             className,
+            exePath,
             visible,
             cloaked,
             (exStyle & WS_EX_TOOLWINDOW) != 0,
@@ -73,19 +75,51 @@ public static class WindowInterop
         return buffer.ToString();
     }
 
-    private static string GetProcessName(IntPtr hWnd)
+    private static (string Name, string ExePath) GetProcessIdentity(IntPtr hWnd)
     {
         _ = GetWindowThreadProcessId(hWnd, out var processId);
+
+        // Полный путь через QueryFullProcessImageName: нужен для иконок и
+        // сопоставления закреплений (достаточно PROCESS_QUERY_LIMITED_INFORMATION).
+        const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+        var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, (int)processId);
+        if (handle != IntPtr.Zero)
+        {
+            try
+            {
+                var buffer = new StringBuilder(1024);
+                var size = (uint)buffer.Capacity;
+                if (QueryFullProcessImageName(handle, 0, buffer, ref size))
+                {
+                    var fullPath = buffer.ToString();
+                    return (Path.GetFileNameWithoutExtension(fullPath), fullPath);
+                }
+            }
+            finally
+            {
+                _ = CloseHandle(handle);
+            }
+        }
+
         try
         {
             using var process = Process.GetProcessById((int)processId);
-            return process.ProcessName;
+            return (process.ProcessName, string.Empty);
         }
         catch
         {
-            return string.Empty;
+            return (string.Empty, string.Empty);
         }
     }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder exeName, ref uint size);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
 
     private static bool IsCloaked(IntPtr hWnd)
     {
