@@ -13,6 +13,7 @@ using MonoDesktop.MonoFiles.Services;
 using MonoDesktop.MonoFiles.ViewModels;
 using MonoDesktop.Pages;
 using MonoDesktop.Services;
+using MonoDesktop.ViewModels;
 
 namespace MonoDesktop;
 
@@ -447,6 +448,41 @@ public sealed partial class ShellWindow : Window
         if ((sender as FrameworkElement)?.DataContext is AppTileItem tile)
         {
             AppLibraryViewModel.LaunchCommand.Execute(tile);
+        }
+    }
+
+    /// <summary>Лаунчер → «Закрепить на рабочем столе» (Stage 9.1).</summary>
+    private void OnAppPinDesktopClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AppTileItem tile)
+        {
+            App.Services.GetRequiredService<DesktopViewModel>().PinFromLauncher(tile);
+            HideAppLibrary();
+        }
+    }
+
+    /// <summary>Лаунчер → «Закрепить в Dock» (переиспользует DockService через доску).</summary>
+    private void OnAppPinDockClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not AppTileItem tile)
+        {
+            return;
+        }
+
+        try
+        {
+            var launchPath = tile.Entry.Kind == "Msix"
+                ? $"shell:AppsFolder\\{tile.Entry.Id}"
+                : tile.Entry.Id;
+
+            App.Services.GetRequiredService<Services.DockService>().Pin(launchPath);
+            App.Services.GetRequiredService<TaskbarViewModel>().StatusText =
+                $"«{tile.Entry.Name}» закреплено в Dock.";
+            HideAppLibrary();
+        }
+        catch (Exception ex)
+        {
+            AppLibraryViewModel.StatusText = $"Не удалось закрепить в Dock: {ex.Message}";
         }
     }
 

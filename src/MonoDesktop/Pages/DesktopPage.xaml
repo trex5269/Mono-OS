@@ -3,18 +3,89 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:MonoDesktop.Controls"
-    xmlns:design="using:MonoDesktop.Design">
+    xmlns:design="using:MonoDesktop.Design"
+    xmlns:vm="using:MonoDesktop.ViewModels">
 
   <!-- Рабочая область: прозрачная, фон окна (обои) виден сквозь Frame -->
-  <Grid>
+  <Grid SizeChanged="OnRootSizeChanged">
 
-    <!-- Зона иконок рабочего стола (плейсхолдер, левая колонка) -->
-    <Border
+    <!-- Зона ярлыков: сетка сверху вниз, как в Windows -->
+    <ItemsControl
         x:Name="IconsHost"
-        Width="220"
+        Width="240"
         HorizontalAlignment="Left"
         VerticalAlignment="Stretch"
-        Padding="12"/>
+        Padding="12"
+        AllowDrop="True"
+        DragOver="OnIconDragOver"
+        Drop="OnIconDrop"
+        ItemsSource="{x:Bind ViewModel.Icons, Mode=OneWay}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <Canvas/>
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:DesktopIconItem">
+          <Grid
+              Width="100"
+              Height="96"
+              CanDrag="True"
+              DragStarting="OnIconDragStarting"
+              DoubleTapped="OnIconDoubleTapped"
+              Canvas.Left="{x:Bind IconLeft, Mode=OneWay}"
+              Canvas.Top="{x:Bind IconTop, Mode=OneWay}">
+            <Grid.ContextFlyout>
+              <MenuFlyout>
+                <MenuFlyoutItem Text="Открыть" Click="OnIconOpenClick"/>
+                <MenuFlyoutSeparator/>
+                <MenuFlyoutItem Text="Удалить с рабочего стола" Click="OnIconRemoveClick"/>
+              </MenuFlyout>
+            </Grid.ContextFlyout>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="44"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- Иконка: реальная из кэша, fallback — монограмма -->
+            <Border
+                Width="44" Height="44"
+                CornerRadius="{StaticResource MonoRadius}"
+                Background="{ThemeResource MonoSurface1Brush}"
+                BorderBrush="{ThemeResource MonoHairline1Brush}"
+                BorderThickness="1"
+                HorizontalAlignment="Center"
+                design:HoverScale.Factor="1.08">
+              <Grid>
+                <Image
+                    Source="{x:Bind Icon, Mode=OneWay}"
+                    Width="32" Height="32"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Visibility="{x:Bind IconVisibility, Mode=OneWay}"/>
+                <TextBlock
+                    Text="{x:Bind Initial}"
+                    Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"
+                    FontSize="16" FontWeight="SemiBold"
+                    Foreground="{ThemeResource MonoText1Brush}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+
+            <TextBlock
+                Grid.Row="1"
+                Text="{x:Bind Name}"
+                FontSize="11"
+                MaxLines="2"
+                TextWrapping="Wrap"
+                TextAlignment="Center"
+                TextTrimming="CharacterEllipsis"
+                Foreground="{ThemeResource MonoText1Brush}"
+                VerticalAlignment="Top"
+                Margin="0,6,0,0"/>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
 
     <!-- Зона виджетов (правый верх): первый житель — большие часы MonoDisplay -->
     <Border
@@ -43,10 +114,10 @@
             Style="{StaticResource MonoTitleL}"
             Foreground="{ThemeResource MonoText1Brush}"/>
         <TextBlock
-            Text="Desktop Shell v0.1.0"
+            Text="Desktop Shell v0.2.0"
             Style="{StaticResource MonoCaption}"/>
         <TextBlock
-            Text="{x:Bind ViewModel.State.StatusMessage, Mode=OneWay}"
+            Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"
             Style="{StaticResource MonoBody}"
             Margin="0,8,0,0"
             Foreground="{ThemeResource MonoText2Brush}"/>

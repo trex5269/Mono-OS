@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using MonoDesktop.Core;
+using Xunit;
+
+namespace MonoDesktop.Tests;
+
+/// <summary>Раскладка и хранение ярлыков рабочего стола (Stage 9.1).</summary>
+public sealed class DesktopShortcutTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(
+        Path.GetTempPath(), "mono_desktop_tests_" + Guid.NewGuid().ToString("N"));
+
+    private string StorePath => Path.Combine(_dir, "desktop.json");
+
+    public DesktopShortcutTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_dir, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private static DesktopShortcutDto Shortcut(string id, int col, int row)
+        => new(id, id, "Shell", $@"C:\{id}.lnk", "key", col, row);
+
+    // ================== Раскладка ==================
+
+    [Fact]
+    public void First_free_cell_fills_top_down_then_right()
+    {
+        var shortcuts = new List<DesktopShortcutDto> { Shortcut("a", 0, 0), Shortcut("b", 0, 1) };
+
+        Assert.Equal((0, 2), DesktopShortcutLayout.FirstFreeCell(shortcuts, rows: 3));
+        Assert.Equal((1, 0), DesktopShortcutLayout.FirstFreeCell(
+            new List<DesktopShortcutDto>
+            {
+                Shortcut("a", 0, 0), Shortcut("b", 0, 1), Shortcut("c", 0, 2),
+            },
+            rows: 3));
+    }
+
+    [Fact]
+    public void Add_places_new_shortcut_in_free_cell()
+    {
+        var list = DesktopShortcutLayout.Add(
+            new List<DesktopShortcutDto> { Shortcut("a", 0, 0) },
+            Shortcut("b", 5, 5), rows: 4);
+
+        var added = list[1];
+        Assert.Equal("b", added.Id);
+        Assert.Equal(0, added.Column);
+        Assert.Equal(1, added.Row); // позиция из свободной ячейки, не из аргумента
+    }
+
+    [Fact]
+    public void Add_duplicate_id_is_ignored()
+    {
+        var original = new List<DesktopShortcutDto> { Shortcut("a", 0, 0) };
+
+        var list = DesktopShortcutLayout.Add(original, Shortcut("a", 3, 3), rows: 4);
+
+        Assert.Single(list);
+    }
+
+    [Fact]
+    public void Move_swaps_two_shortcuts()
+    {
+        var list = new List<DesktopShortcutDto> { Shortcut("a", 0, 0), Shortcut("b", 0, 1) };
+
+        var moved = DesktopShortcutLayout.Move(list, "a", 0, 1);
+
+        Assert.Equal((0, 1), (moved[0].Column, moved[0].Row)); // a на месте b
+        Assert.Equal((0, 0), (moved[1].Column, moved[1].Row)); // b на месте a
+    }
+
+    [Fact]
+    public void Move_to_empty_cell_keeps_others()
+    {
+        var list = new List<DesktopShortcutDto> { Shortcut("a", 0, 0), Shortcut("b", 0, 1) };
+
+        var moved = DesktopShortcutLayout.Move(list, "a", 2, 1);
+
+        Assert.Equal((2, 1), (moved[0].Column, moved[0].Row));
+        Assert.Equal((0, 1), (moved[1].Column, moved[1].Row));
+    }
+
+    [Fact]
+    public void Move_unknown_id_is_noop()
+    {
+        var list = new List<DesktopShortcutDto> { Shortcut("a", 0, 0) };
+
+        var moved = DesktopShortcutLayout.Move(list, "zzz", 1, 1);
+
+        Assert.Single(moved);
+        Assert.Equal((0, 0), (moved[0].Column, moved[0].Row));
+    }
+
+    [Fact]
+    public void Remove_deletes_only_shortcut()
+    {
+        var list = new List<DesktopShortcutDto> { Shortcut("a", 0, 0), Shortcut("b", 0, 1) };
+
+        var result = DesktopShortcutLayout.Remove(list, "a");
+
+        Assert.Single(result);
+        Assert.Equal("b", result[0].Id);
+    }
+
+    [Fact]
+    public void Normalize_fixes_negative_and_colliding_cells()
+    {
+        var list = new List<DesktopShortcutDto>
+        {
+            Shortcut("a", -1, -5),
+            Shortcut("b", 0, 0),
+            Shortcut("c", 0, 0), // коллизия с b
+        };
+
+        var normalized = DesktopShortcutLayout.Normalize(list, rows: 6);
+
+        // a: отрицательные координаты → 0,0; b и c разведены в свободные ячейки.
+        Assert.Equal((0, 0), (normalized[0].Column, normalized[0].Row));
+        Assert.NotEqual((0, 0), (normalized[1].Column, normalized[1].Row));
+        Assert.NotEqual((0, 0), (normalized[2].Column, normalized[2].Row));
+        Assert.NotEqual(
+            (normalized[1].Column, normalized[1].Row),
+            (normalized[2].Column, normalized[2].Row));
+        Assert.Equal(3, normalized.Count); // ничего не потеряно
+    }
+
+    [Fact]
+    public void Normalize_empty_list_is_empty()
+        => Assert.Empty(DesktopShortcutLayout.Normalize(
+            new List<DesktopShortcutDto>(), rows: 6));
+
+    // ================== Хранилище ==================
+
+    [Fact]
+    public void Store_roundtrip_and_envelope()
+    {
+        DesktopShortcutsStore.Save(StorePath, new List<DesktopShortcutDto>
+        {
+            Shortcut("a", 0, 0), Shortcut("b", 1, 2),
+        });
+
+        var loaded = DesktopShortcutsStore.Load(StorePath);
+
+        Assert.Equal(2, loaded.Count);
+        Assert.Equal("b", loaded[1].Id);
+        Assert.Contains("\"v\":", File.ReadAllText(StorePath));
+    }
+
+    [Fact]
+    public void Store_missing_or_corrupt_returns_empty_without_throwing()
+    {
+        Assert.Empty(DesktopShortcutsStore.Load(StorePath));
+
+        File.WriteAllText(StorePath, "{broken");
+        Assert.Empty(DesktopShortcutsStore.Load(StorePath));
+    }
+
+    [Fact]
+    public void Store_saves_are_atomic_with_backup()
+    {
+        DesktopShortcutsStore.Save(StorePath, new List<DesktopShortcutDto> { Shortcut("a", 0, 0) });
+        DesktopShortcutsStore.Save(StorePath, new List<DesktopShortcutDto> { Shortcut("b", 0, 0) });
+
+        Assert.True(File.Exists(StorePath + ".bak"));
+        Assert.Equal("b", DesktopShortcutsStore.Load(StorePath)[0].Id);
+    }
+}

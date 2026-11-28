@@ -168,6 +168,14 @@
                       BorderThickness="0"
                       AutomationProperties.Name="{x:Bind Name}"
                       Click="OnAppItemLaunchClick">
+                    <Button.ContextFlyout>
+                      <MenuFlyout>
+                        <MenuFlyoutItem Text="Открыть" Click="OnAppItemLaunchClick"/>
+                        <MenuFlyoutSeparator/>
+                        <MenuFlyoutItem Text="Закрепить на рабочем столе" Click="OnAppPinDesktopClick"/>
+                        <MenuFlyoutItem Text="Закрепить в Dock" Click="OnAppPinDockClick"/>
+                      </MenuFlyout>
+                    </Button.ContextFlyout>
                     <StackPanel Spacing="6" HorizontalAlignment="Center">
                       <Border
                           Width="44" Height="44"
