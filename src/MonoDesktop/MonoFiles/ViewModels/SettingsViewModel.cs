@@ -14,15 +14,18 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ThemeService _themeService;
     private readonly MonoSettingsService _settings;
     private readonly SystemInfoService _systemInfo;
+    private readonly DataRecoveryService _recovery;
 
     public SettingsViewModel(
         ThemeService themeService,
         MonoSettingsService settings,
-        SystemInfoService systemInfo)
+        SystemInfoService systemInfo,
+        DataRecoveryService recovery)
     {
         _themeService = themeService;
         _settings = settings;
         _systemInfo = systemInfo;
+        _recovery = recovery;
 
         SystemInfoText = $"{systemInfo.WindowsVersion} · {systemInfo.Architecture} · Mono OS {systemInfo.AppVersion}";
         FilesStartFolder = settings.FilesStartFolder;
@@ -55,6 +58,12 @@ public partial class SettingsViewModel : ObservableObject
         IsLightMode = _themeService.CurrentTheme == Theme.Light;
         IsDarkMode = _themeService.CurrentTheme == Theme.Dark;
         FilesStartFolder = _settings.FilesStartFolder;
+
+        // Уведомление о самовосстановлении файлов данных (Stage 8.4.4).
+        if (_recovery.HasNotices)
+        {
+            StatusText = _recovery.GetNoticeLine();
+        }
     }
 
     partial void OnIsSystemModeChanged(bool value)

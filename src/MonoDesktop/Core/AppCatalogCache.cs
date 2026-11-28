@@ -30,7 +30,7 @@ public static class AppCatalogCache
     public static List<AppCatalogDto>? Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return VersionedFile.Read<List<AppCatalogDto>>(path).Value;
+        return VersionedFile.ReadRestoring<List<AppCatalogDto>>(path).Value;
     }
 
     /// <summary>

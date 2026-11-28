@@ -94,15 +94,18 @@ public sealed class AtomicFileTests : IDisposable
     }
 
     [Fact]
-    public void Missing_file_with_backup_present_reads_backup()
+    public void Missing_main_with_backup_present_reads_backup()
     {
         var path = PathFor("main-missing.json");
         File.WriteAllText(path + ".bak", "backup-data");
 
         var result = AtomicFile.ReadWithBackup(path);
 
-        // Основного нет — это Missing, а не Unavailable: резерв не нужен.
-        Assert.Equal(DataFileStatus.Missing, result.Status);
+        // Основного нет, резерв есть — данные приходят из резерва
+        // (в т.ч. после переименования битого файла политикой 8.4.4).
+        Assert.Equal(DataFileStatus.FromBackup, result.Status);
+        Assert.Equal("backup-data"u8.ToArray(), result.Bytes);
+        Assert.True(result.HasData);
     }
 
     [Fact]

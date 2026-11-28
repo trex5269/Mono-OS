@@ -72,6 +72,7 @@ public partial class App : Application
         services.AddSingleton<DockService>();
         services.AddSingleton<AudioService>();
         services.AddSingleton<NetworkStatusService>();
+        services.AddSingleton<DataRecoveryService>();
 
         services.AddSingleton<AppLibraryService>();
         services.AddSingleton<AppLibraryViewModel>();

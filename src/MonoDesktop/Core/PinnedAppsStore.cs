@@ -28,7 +28,8 @@ public static class PinnedAppsStore
     public static List<PinnedAppDto> Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return VersionedFile.Read<List<PinnedAppDto>>(path).Value ?? new List<PinnedAppDto>();
+        return VersionedFile.ReadRestoring<List<PinnedAppDto>>(path).Value
+               ?? new List<PinnedAppDto>();
     }
 
     /// <summary>Нормализация пути запуска для ключей/сопоставления (case-insensitive).</summary>

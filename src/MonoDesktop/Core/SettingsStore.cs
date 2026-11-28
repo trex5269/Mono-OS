@@ -26,6 +26,6 @@ public static class SettingsStore
     public static SettingsDto? Load(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return VersionedFile.Read<SettingsDto>(path).Value;
+        return VersionedFile.ReadRestoring<SettingsDto>(path).Value;
     }
 }

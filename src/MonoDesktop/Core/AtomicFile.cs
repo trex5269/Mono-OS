@@ -145,23 +145,28 @@ public static class AtomicFile
     }
 
     /// <summary>
-    /// Читает основной файл, при его недоступности — резерв .bak.
-    /// Unavailable возвращается только если нечитаемы ОБА файла.
+    /// Читает основной файл, при его недоступности или отсутствии — резерв .bak
+    /// (после переименования битого файла 8.4.4 основной может отсутствовать,
+    /// а резерв оставаться). Unavailable возвращается только если нечитаемы ОБА файла.
     /// </summary>
     public static DataFileContent ReadWithBackup(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         var main = Read(path);
-        if (main.Status != DataFileStatus.Unavailable)
+        if (main.Status == DataFileStatus.Ok)
         {
             return main;
         }
 
         var backup = Read(path + BackupSuffix);
-        return backup.Status == DataFileStatus.Ok
-            ? new DataFileContent(backup.Bytes, DataFileStatus.FromBackup)
-            : new DataFileContent(null, DataFileStatus.Unavailable);
+        if (backup.Status == DataFileStatus.Ok)
+        {
+            return new DataFileContent(backup.Bytes, DataFileStatus.FromBackup);
+        }
+
+        // Резерва нет/не читается — честный статус основного файла.
+        return main;
     }
 
     /// <summary>Best-effort удаление temp-хвоста после обрыва (не бросает).</summary>

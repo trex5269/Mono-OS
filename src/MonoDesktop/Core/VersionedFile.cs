@@ -98,6 +98,110 @@ public static class VersionedFile
             : parsed;
     }
 
+    // ================== Политика повреждённых файлов (Stage 8.4.4) ==================
+
+    /// <summary>
+    /// Чтение с самовосстановлением (решения владельца):
+    /// 1. Основной битый + валидный .bak → битый сохраняется как .corrupt-<время>,
+    ///    основной восстанавливается из резерва, данные возвращаются (FromBackup).
+    /// 2. Основной битый без валидного резерва → битый сохраняется как .corrupt-<время>,
+    ///    данные НЕ применяются (Corrupt, в памяти — значения по умолчанию),
+    ///    автоматической перезаписи не происходит — запишет только реальное изменение.
+    /// 3. UnknownVersion — не применяется, файл НЕ переименовывается и НЕ перезаписывается.
+    /// 4. Недоступный (блокировка) — НЕ повреждение: никаких действий, только статус.
+    /// Ничего не удаляется: битые байты всегда сохраняются на диске.
+    /// </summary>
+    public static VersionedRead<T> ReadRestoring<T>(string path, JsonSerializerOptions? readOptions = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        var main = AtomicFile.Read(path);
+        if (main.Status is not DataFileStatus.Ok)
+        {
+            // Missing/Unavailable/FromBackup — поведение обычного чтения
+            // (резерв подхватывается ReadWithBackup при его наличии).
+            return Read<T>(path, readOptions);
+        }
+
+        var parsed = Parse<T>(main.Bytes!, readOptions);
+        if (parsed.Status != VersionedFileStatus.Corrupt)
+        {
+            // Валидные данные или UnknownVersion — файлы не трогаем.
+            return parsed;
+        }
+
+        lock (HealingsGate)
+        {
+            // Ищем валидный резерв ИМЕННО текущей версии (решение: перед восстановлением
+            // проверять целостность и совместимость резервной копии).
+            var backupPath = path + ".bak";
+            var backupRaw = AtomicFile.Read(backupPath);
+            VersionedRead<T>? backupParsed = backupRaw.Status == DataFileStatus.Ok
+                ? Parse<T>(backupRaw.Bytes!, readOptions)
+                : null;
+
+            if (backupParsed is { Status: VersionedFileStatus.Ok })
+            {
+                var corruptPath = PreserveCorrupt(path);
+                File.Copy(backupPath, path, overwrite: true);
+                RecordHealing(new FileHealing(path, RestoredFromBackup: true, corruptPath));
+                return new VersionedRead<T>(backupParsed.Value, VersionedFileStatus.FromBackup);
+            }
+
+            // Резерва нет/бит/не той версии — сохраняем битый файл и честно отчитываемся.
+            var preservedPath = PreserveCorrupt(path);
+            RecordHealing(new FileHealing(path, RestoredFromBackup: false, preservedPath));
+            return new VersionedRead<T>(default, VersionedFileStatus.Corrupt);
+        }
+    }
+
+    /// <summary>Журнал самовосстановлений за текущий запуск (для уведомления пользователя).</summary>
+    public static IReadOnlyList<FileHealing> Healings
+    {
+        get
+        {
+            lock (HealingsGate)
+            {
+                return _healings.ToList();
+            }
+        }
+    }
+
+    /// <summary>Сброс журнала (только для тестов).</summary>
+    public static void ResetHealings()
+    {
+        lock (HealingsGate)
+        {
+            _healings.Clear();
+        }
+    }
+
+    private static readonly object HealingsGate = new();
+    private static readonly List<FileHealing> _healings = new();
+
+    private static void RecordHealing(FileHealing healing)
+        => _healings.Add(healing);
+
+    /// <summary>
+    /// Битый файл сохраняется рядом как .corrupt-<время> — байты не теряются никогда.
+    /// Повтор в ту же секунду получает суффикс-номер.
+    /// </summary>
+    private static string PreserveCorrupt(string path)
+    {
+        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        for (var attempt = 0; ; attempt++)
+        {
+            var candidate = attempt == 0
+                ? $"{path}.corrupt-{stamp}"
+                : $"{path}.corrupt-{stamp}-{attempt}";
+            if (!File.Exists(candidate))
+            {
+                File.Move(path, candidate);
+                return candidate;
+            }
+        }
+    }
+
     /// <summary>Парсинг: конверт → легаси → Corrupt/UnknownVersion.</summary>
     private static VersionedRead<T> Parse<T>(byte[] bytes, JsonSerializerOptions? readOptions)
     {
@@ -178,3 +282,9 @@ public static class VersionedFile
 
 /// <summary>Конверт версионного файла данных.</summary>
 public sealed record VersionEnvelope<T>(int V, T Data);
+
+/// <summary>Запись о самовосстановлении хранилища (Stage 8.4.4).</summary>
+/// <param name="StorePath">Путь основного хранилища.</param>
+/// <param name="RestoredFromBackup">true — восстановлено из .bak; false — восстановить не удалось.</param>
+/// <param name="CorruptFilePath">Где сохранены битые байты (.corrupt-…).</param>
+public sealed record FileHealing(string StorePath, bool RestoredFromBackup, string CorruptFilePath);
