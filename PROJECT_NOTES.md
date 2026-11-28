@@ -125,8 +125,20 @@ MonoOS/
 
 ## 📊 Текущее состояние
 
-- **Статус:** Stage 6 (App Launcher + Window Management) — завершён
-- **Коммиты:** `b5d659f` S0 → `ff9a6d2` S1 → `daec6fd` S2 → `adf988a` Fix → `b4fc65f` S3 → `fe4a265` S3.1 → `0a79c65` S4.1 → `d531964` S4.2 → `906a722` S4.3 → `da40503` S4.4 → `7d947b8` S5.1 → `d4f1eb2` S5.2 → `8adfb09` S5.3 → `4ba6c0e` S5.4+5.5 → `decaa95` S5.6 → `1ca33f0` S6.1 → `24c1c25` S6.2 → S6.3/S6.4
+- **Статус:** Stage 7 (Mono Daily Experience) — завершён
+- **Коммиты:** `b5d659f` S0 → `ff9a6d2` S1 → `daec6fd` S2 → `adf988a` Fix → `b4fc65f` S3 → `fe4a265` S3.1 → `0a79c65` S4.1 → `d531964` S4.2 → `906a722` S4.3 → `da40503` S4.4 → `7d947b8` S5.1 → `d4f1eb2` S5.2 → `8adfb09` S5.3 → `4ba6c0e` S5.4+5.5 → `decaa95` S5.6 → `1ca33f0` S6.1 → `24c1c25` S6.2 → S6.3/S6.4 → `25341ff` S7.1 → `3b6cd14` S7.2 → `07a8f9d` S7.3+7.4 → `d0be5c8` S7.5
+
+### ⚡ Mono Daily Experience (Stage 7)
+- **7.1 Иконки окон** (`25341ff`): `WindowInfo/WindowCandidate.ExePath` (QueryFullProcessImageName, PROCESS_QUERY_LIMITED_INFORMATION, fallback на имя процесса); IconCache достроен (GetPathForExe); док и Switcher показывают реальные иконки, fallback — буква
+- **7.2 Закрепления в доке** (`3b6cd14`): `Core/PinnedAppsStore` (`%LocalAppData%\MonoOS\pinned.json`), чистая `Core/DockStripBuilder` (слияние закреплений и живых окон, нормализация путей), `Services/DockService`; чипы: клик=запуск/фокус-свернуть, ПКМ-меню (Открыть/Закрепить/Открепить/Свернуть/Развернуть/Закрыть) — видимость пунктов в `MenuFlyout.Opening` (x:Bind-Visibility в MenuFlyout → WMC9999)
+- **7.3 Настройки** (`07a8f9d`): `Core/SettingsStore` (`settings.json`: FilesStartFolder), `Services/MonoSettingsService`, страница `SettingsPage` в меню Mono («Настройки»); тема — System/Light/Dark через ThemeService (радио); стартовая папка Mono Files влияет на запуск; блок «О системе»; без пустых плейсхолдеров
+- **7.4 Мультивыбор + буфер Windows** (`07a8f9d`): ListView `SelectionMode=Extended`, Ctrl+C/X/V/A/Ctrl+A; системный буфер через `DataPackage.SetStorageItems` (Copy/Move) — копирование/вырезание/вставка в ОБЕ стороны Mono Files ↔ Проводник; вставка из внешнего буфера через `Clipboard.GetContent` + `GetStorageItemsAsync`
+- **Безопасность перемещения**: переработано `CopyOrMoveAsync` — префлайт-проверки (самоперемещение/перемещение в собственного потомка запрещены), запись в целевой файл, удаление источников ТОЛЬКО после полного успешного копирования; конфликт «Пропустить» на move отменяет удаление источников (раньше источник терялся при skip/cancel — критический фикс)
+- **7.5 Системный трей** (`d0be5c8`): компактные индикаторы в доке — громкость (WASAPI `IAudioEndpointVolume` через COM, `Platform/AudioInterop`), сеть (WinRT `NetworkInformation`: подключение/доступ/профиль, Wi-Fi или Ethernet), язык активной раскладки (`GetKeyboardLayout` окна переднего плана); флайаут громкости: слайдер + «Без звука» (MonoSwitch); опрос раз в секунду через общий ClockService (без системных колбэков), сбои гасятся (нет аудио/сети — индикаторы не роняют док)
+- **Чистая логика**: `Core/TrayIndicators` (глифы громкости/сети, текст сети, KLID→«ENG/РУС…», клампинг 0..100) — полностью покрыта тестами
+- **Тесты: 111/111** (+25: TrayIndicators)
+- **Сборка:** `dotnet test -p:Platform=x64 -p:RuntimeIdentifier=win-x64` (для WinAppSDK 2.7 self-contained обязательна архитектура: без `-p:Platform=x64` тестирующий хост падает BadImageFormat 0x8007000B)
+- **Рантайм-проверка:** запуск x64 exe — старт чистый (лог %TEMP%\mono_crash.log без исключений), закрытие корректное
 
 ### 🖥 App Launcher + Window Management (Stage 6)
 - **Platform/** — изолированный Win32/WinRT-слой (без логики решений): WindowInterop (EnumWindows/DWM-cloaked/операции/фокус), AppDiscovery (PackageManager MSIX + Start Menu .lnk через IShellLinkW), AppLauncher (IApplicationActivationManager / ShellExecute), IconCache (SHGetFileInfo HICON→PNG, SHA256-ключи, `%LocalAppData%\MonoOS\icons`), HotkeyRegistration + MessageWindow (RegisterHotKey на message-only окне — безопасный Alt+Tab, без хуков клавиатуры)
@@ -184,4 +196,4 @@ MonoOS/
 
 ---
 
-*Документ обновлён: 27.11.2026*
+*Документ обновлён: 28.11.2026*
