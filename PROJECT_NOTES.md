@@ -125,8 +125,17 @@ MonoOS/
 
 ## 📊 Текущее состояние
 
-- **Статус:** Stage 8 «Mono Stability & Recovery» — подэтап 8.4 (атомарные хранилища и честность операций) завершён
-- **Коммиты:** … → `d0be5c8` S7.5 → `bbbfddf` S7-финал → `7836368` 8.4.1 → `5e47c36` 8.4.2 → `9e4db01` 8.4.3 → `4ce962a` 8.4.4 → `d3820c4` 8.4.5
+- **Статус:** Stage 8 «Mono Stability & Recovery» — 8.4 и 8.2 завершены
+- **Коммиты:** … → `d3820c4` 8.4.5 → `355d305` 8.4.6 → `697ad8e` 8.2.1 → `5ad0bb6` 8.2.2 → `29322f0` 8.2.3 → 8.2.4
+
+### 💾 Сохранение и восстановление сессии (Stage 8.2) — завершён
+- **8.2.1 `Core/SessionStateStore`** (`697ad8e`): `SessionStateDto` (LastPage/FilesPath/IsFullScreen/SavedUtc) в конверте v1 поверх готового `VersionedFile`; `ResolveRestoredState` — чистая валидация: восстанавливаются только Desktop и Files (**Настройки → Desktop**, решение владельца), недоступная папка → `null` → стартовая из настроек, `::{Drives}` сохраняется, параметр `wasUncleanShutdown` — задел под 8.3 (диалог/safe-mode) без изменения формата. Тема НЕ дублируется (ThemeService/реестр)
+- **8.2.2 Сохранение** (`5ad0bb6`): `Services/SessionStateService` — потокобезопасный кэш (`lock` + immutable record), запись при КАЖДОМ изменении страницы/папки/режима; сбои записи проглатываются (сессия не может блокировать закрытие); `Platform/SessionEndWatcher` — `SystemEvents.SessionEnding` (message-only окно НЕ получает broadcast WM_ENDSESSION — потому Win32-канал не годится): колбэк только записывает кэш, **без UI/ожиданий/диалогов**, бюджет ~5 с при записи ≪ с; деградация — SystemEvents недоступен → null, работает запись в `Closed`; хук `Frame.Navigated` покрывает все переходы одним местом; FilesViewModel шлёт смену папки (`OnCurrentPathChanged`); пакет `Microsoft.Win32.SystemEvents 10.0.15`
+- **8.2.3 Восстановление** (`29322f0`): `SessionStateService.LoadRestored()` — никогда не бросает; `PendingFilesStartPath` — приоритет папки сессии над стартовой из настроек в конструкторе `FilesViewModel`; старт навигирует на восстановленную страницу; оконный режим по сессии (выход из fullscreen после инициализации presenter, возможен короткий визуальный скачок — известное поведение)
+- **OperationJournal при выходе НЕ изменяется и НЕ очищается** — прерванные операции честно репортятся следующим запуском (8.4.5)
+- **Тесты: 188/188** (+25 за 8.2: SessionStateStore 13, SessionStateService+watcher 12 — включая многопоточность, заблокированный файл, corrupt-политику)
+- **Рантайм-проверки:** стартовая запись session.json (v1, camelCase); восстановление Files+Documents+оконный режим; graceful-закрытие (`CloseMainWindow`) — финальная запись `Closed`, чистый выход; невалидный вручную созданный JSON корректно отсеян политикой 8.4.4 (`.corrupt-<ts>` сохранён)
+- **Требует ручной проверки владельца:** реальное выключение/перезагрузка Windows с открытым Mono (SystemEvents-канал не воспроизводится без logoff/shutdown) — пункт в 8.7; восстановление после закрытия Mono вручную через UI
 
 ### 🛡 Стабильность и восстановление (Stage 8) — 8.4 завершён
 - **8.4.1 `Core/MonoDataPaths`** (`7836368`): ЕДИНСТВЕННАЯ точка путей данных (%LocalAppData%\MonoOS: settings/pinned/appcatalog/operations.json, icons, logs, backups; легаси-лог %TEMP% сохранён); все сервисы переведены, значения путей не изменились
