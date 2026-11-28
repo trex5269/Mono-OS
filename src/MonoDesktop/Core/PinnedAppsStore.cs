@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text.Json;
 
 namespace MonoDesktop.Core;
 
@@ -14,38 +12,23 @@ public sealed record PinnedAppDto(
 /// <summary>
 /// JSON-хранилище закреплённых приложений дока
 /// (%LocalAppData%\MonoOS\pinned.json). Чистая логика — тестируемая.
+/// Пишет через AtomicFile (атомарно, с .bak), читает через VersionedFile
+/// (легаси Stage 7 без конверта принимается).
 /// </summary>
 public static class PinnedAppsStore
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = false,
-    };
-
     public static void Save(string path, IReadOnlyList<PinnedAppDto> pinned)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(pinned, Options));
+        ArgumentNullException.ThrowIfNull(pinned);
+        VersionedFile.Write(path, pinned);
     }
 
     /// <returns>Закрепления или пустой список (нет файла/битый JSON).</returns>
     public static List<PinnedAppDto> Load(string path)
     {
-        try
-        {
-            if (!File.Exists(path))
-            {
-                return new List<PinnedAppDto>();
-            }
-
-            return JsonSerializer.Deserialize<List<PinnedAppDto>>(File.ReadAllText(path), Options)
-                   ?? new List<PinnedAppDto>();
-        }
-        catch (Exception)
-        {
-            return new List<PinnedAppDto>();
-        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return VersionedFile.Read<List<PinnedAppDto>>(path).Value ?? new List<PinnedAppDto>();
     }
 
     /// <summary>Нормализация пути запуска для ключей/сопоставления (case-insensitive).</summary>

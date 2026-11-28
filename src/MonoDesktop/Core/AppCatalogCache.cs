@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text.Json;
 
 namespace MonoDesktop.Core;
 
@@ -16,37 +14,23 @@ public sealed record AppCatalogDto(
 /// <summary>
 /// JSON-персист каталога приложений (чистая логика, тестируемая).
 /// Кэш ускоряет открытие лаунчера: полное обновление — по требованию.
+/// Пишет через AtomicFile (атомарно, с .bak), читает через VersionedFile
+/// (легаси Stage 7 без конверта принимается).
 /// </summary>
 public static class AppCatalogCache
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = false,
-    };
-
     public static void Save(string path, IReadOnlyList<AppCatalogDto> entries)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(entries, Options));
+        ArgumentNullException.ThrowIfNull(entries);
+        VersionedFile.Write(path, entries);
     }
 
     /// <returns>Записи или null (нет файла/битый JSON — кэш пересоберётся).</returns>
     public static List<AppCatalogDto>? Load(string path)
     {
-        try
-        {
-            if (!File.Exists(path))
-            {
-                return null;
-            }
-
-            return JsonSerializer.Deserialize<List<AppCatalogDto>>(File.ReadAllText(path), Options);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return VersionedFile.Read<List<AppCatalogDto>>(path).Value;
     }
 
     /// <summary>
