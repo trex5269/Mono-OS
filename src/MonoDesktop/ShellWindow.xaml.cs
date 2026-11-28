@@ -5,6 +5,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using MonoDesktop.Core;
 using MonoDesktop.Platform;
 using MonoDesktop.Messages;
 using MonoDesktop.MonoFiles.Models;
@@ -32,6 +33,11 @@ public sealed partial class ShellWindow : Window
         App.Services.GetRequiredService<MonoFiles.ViewModels.SwitcherViewModel>();
 
     private HotkeyRegistration? _hotkey;
+    private Platform.SessionEndWatcher? _sessionEndWatcher;
+
+    /// <summary>Состояние сессии: страница/папка/режим (Stage 8.2).</summary>
+    private readonly Services.SessionStateService _session =
+        App.Services.GetRequiredService<Services.SessionStateService>();
 
     public ShellWindow()
     {
@@ -52,6 +58,13 @@ public sealed partial class ShellWindow : Window
         App.Services.GetRequiredService<MonoSettingsService>().Initialize();
 
         ContentFrame.Navigate(typeof(DesktopPage));
+
+        // Сессия (Stage 8.2): начальное состояние + отслеживание навигации.
+        _session.UpdateFullScreen(isFullScreen: true);
+        ContentFrame.Navigated += OnFrameNavigated;
+
+        // Завершение Windows: только запись кэша сессии (без UI/ожиданий).
+        _sessionEndWatcher = Platform.SessionEndWatcher.TryCreate(_session.Save);
 
         _overlappedPresenter = AppWindow.Presenter as OverlappedPresenter;
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
@@ -106,6 +119,10 @@ public sealed partial class ShellWindow : Window
 
         Closed += (_, _) =>
         {
+            // Сессия: финальная запись ДО освобождения ресурсов.
+            _session.Save();
+            _sessionEndWatcher?.Dispose();
+
             // Корректно снимаем подписки на системные события темы.
             App.Services.GetRequiredService<ThemeService>().Dispose();
             _hotkey?.Dispose();
@@ -116,6 +133,18 @@ public sealed partial class ShellWindow : Window
 
     private bool IsFullScreen
         => AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
+
+    // ================== Сессия (Stage 8.2) ==================
+
+    /// <summary>Каждая навигация Frame обновляет кэш сессии (все точки одним хуком).</summary>
+    private void OnFrameNavigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        var page = e.SourcePageType;
+        _session.UpdatePage(
+            page == typeof(MonoFiles.Pages.MonoFilesPage) ? MonoPage.Files
+            : page == typeof(MonoFiles.Pages.SettingsPage) ? MonoPage.Settings
+            : MonoPage.Desktop);
+    }
 
     private void OnRootGridKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -234,6 +263,7 @@ public sealed partial class ShellWindow : Window
         }
 
         WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
+        _session.UpdateFullScreen(IsFullScreen);
     }
 
     private void EnterFullScreen()

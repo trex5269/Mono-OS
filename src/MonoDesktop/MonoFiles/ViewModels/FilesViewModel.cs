@@ -29,13 +29,17 @@ public partial class FilesViewModel : ObservableObject
     public FilesViewModel(
         FileOperationsService fileOperations,
         ArchiveService archiveService,
-        MonoSettingsService settings)
+        MonoSettingsService settings,
+        SessionStateService session)
     {
         _fileOperations = fileOperations;
         _archiveService = archiveService;
+        _session = session;
         Entries = new ObservableCollection<FileSystemEntry>();
         CurrentPath = settings.FilesStartFolder;
     }
+
+    private readonly SessionStateService _session;
 
     /// <summary>Текущий адрес (папка или «::{Drives}»).</summary>
     [ObservableProperty]
@@ -192,6 +196,10 @@ public partial class FilesViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value)
         => ApplyFilter();
+
+    /// <summary>Каждая смена папки обновляет кэш сессии (Stage 8.2).</summary>
+    partial void OnCurrentPathChanged(string value)
+        => _session.UpdateFilesPath(value);
 
     /// <summary>Фильтр текущего списка по подстроке имени (без учёта регистра).</summary>
     private void ApplyFilter()
