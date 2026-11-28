@@ -4,11 +4,13 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.System;
+using Windows.UI.Core;
+using Microsoft.UI.Input;
 using MonoDesktop.Core;
 using MonoDesktop.MonoFiles.Models;
 using MonoDesktop.MonoFiles.ViewModels;
 using MonoDesktop.Services;
-using Windows.System;
 
 namespace MonoDesktop.MonoFiles.Pages;
 
@@ -122,8 +124,39 @@ public sealed partial class MonoFilesPage : Page
 
     private void OnEntrySelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        ViewModel.SelectedEntry = EntriesList.SelectedItem as FileSystemEntry;
+        ViewModel.SetSelectedEntries(EntriesList.SelectedItems.Cast<FileSystemEntry>());
     }
+
+    private void OnEntriesKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        var control = IsControlDown();
+        if (!control)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case VirtualKey.A:
+                EntriesList.SelectAll();
+                break;
+            case VirtualKey.C:
+                _ = ViewModel.CopySelectedAsync();
+                break;
+            case VirtualKey.X:
+                _ = ViewModel.CutSelectedAsync();
+                break;
+            case VirtualKey.V:
+                _ = ViewModel.PasteAsync(AskConflictAsync);
+                break;
+        }
+
+        e.Handled = true;
+    }
+
+    private bool IsControlDown()
+        => (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
+            & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
 
     private void OnEntryDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
@@ -180,11 +213,11 @@ public sealed partial class MonoFilesPage : Page
         }
     }
 
-    private void OnCopyClick(object sender, RoutedEventArgs e)
-        => ViewModel.CopySelected();
+    private async void OnCopyClick(object sender, RoutedEventArgs e)
+        => await ViewModel.CopySelectedAsync();
 
-    private void OnCutClick(object sender, RoutedEventArgs e)
-        => ViewModel.CutSelected();
+    private async void OnCutClick(object sender, RoutedEventArgs e)
+        => await ViewModel.CutSelectedAsync();
 
     private void OnPasteClick(object sender, RoutedEventArgs e)
         => ViewModel.PasteAsync(AskConflictAsync);

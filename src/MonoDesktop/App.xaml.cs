@@ -62,6 +62,8 @@ public partial class App : Application
 
         // Сервисы (синглтоны на всё приложение)
         services.AddSingleton<ThemeService>(_ => new ThemeService());
+        services.AddSingleton<MonoSettingsService>();
+        services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<ClockService>();
         services.AddSingleton<SystemInfoService>();
         services.AddSingleton<FileOperationsService>();

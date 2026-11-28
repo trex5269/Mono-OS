@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using MonoDesktop.MonoFiles.ViewModels;
@@ -12,6 +13,7 @@ public sealed partial class SettingsPage : Page
     {
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
         InitializeComponent();
+        Loaded += (_, _) => ViewModel.Load();
     }
 
     private void OnSaveFolderClick(object sender, RoutedEventArgs e)

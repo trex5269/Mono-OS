@@ -54,7 +54,7 @@
             <MenuFlyoutItem Text="Приложения" Click="OnAppsClick"/>
             <MenuFlyoutItem Text="Файлы" Click="OnFilesClick"/>
             <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
-            <MenuFlyoutItem Text="Настройки — скоро" IsEnabled="False"/>
+            <MenuFlyoutItem Text="Настройки" Click="OnSettingsClick"/>
           </MenuFlyout>
         </Button.Flyout>
       </Button>

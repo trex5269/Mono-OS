@@ -318,6 +318,7 @@ public sealed class FileOperationsService
         IProgress<FileOperationProgress>? progress,
         CancellationToken cancellationToken)
     {
+        ValidateTransfer(sources, targetDirectory);
         Directory.CreateDirectory(targetDirectory);
 
         // 1. Собираем план: файл → относительный путь + размер.
@@ -344,6 +345,7 @@ public sealed class FileOperationsService
         var totalBytes = plan.Sum(p => p.Bytes);
         long processedBytes = 0;
         var currentPolicy = policy;
+        var moveIncomplete = false;
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
         // 2. Копирование с конфликтами и прогрессом.
@@ -377,8 +379,9 @@ public sealed class FileOperationsService
                 {
                     case ConflictDecision.Cancel:
                         linkedCts.Cancel();
-                        break;
+                        throw new OperationCanceledException(cancellationToken);
                     case ConflictDecision.Skip:
+                        moveIncomplete = move;
                         continue;
                     case ConflictDecision.KeepBoth:
                         target = UniquePath(target);
@@ -397,20 +400,21 @@ public sealed class FileOperationsService
                 totalBytes, progress, linkedCts.Token);
             processedBytes += bytes;
 
-            if (move)
-            {
-                File.Delete(source);
-            }
         }
 
-        if (move)
+        if (move && !moveIncomplete)
         {
-            // Удаляем опустевшие папки-источники.
+            // Remove sources only after every planned file copied successfully.
             foreach (var source in sources)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (Directory.Exists(source))
                 {
                     Directory.Delete(source, recursive: true);
+                }
+                else if (File.Exists(source))
+                {
+                    File.Delete(source);
                 }
             }
         }
@@ -424,18 +428,60 @@ public sealed class FileOperationsService
         IProgress<FileOperationProgress>? progress,
         CancellationToken cancellationToken)
     {
-        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true);
-        await using var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true);
-
-        var buffer = new byte[1024 * 1024];
-        int read;
-        while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+        var temporaryTarget = target + ".mono-copy-" + Guid.NewGuid().ToString("N");
+        try
         {
-            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            processedBytes += read;
-            progress?.Report(new FileOperationProgress(
-                totalBytes == 0 ? 100 : processedBytes * 100.0 / totalBytes,
-                Path.GetFileName(target), processedBytes, totalBytes));
+            await using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, useAsync: true))
+            await using (var output = new FileStream(temporaryTarget, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true))
+            {
+                var buffer = new byte[1024 * 1024];
+                int read;
+                while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                    processedBytes += read;
+                    progress?.Report(new FileOperationProgress(
+                        totalBytes == 0 ? 100 : processedBytes * 100.0 / totalBytes,
+                        Path.GetFileName(target), processedBytes, totalBytes));
+                }
+
+                await output.FlushAsync(cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporaryTarget, target, overwrite: true);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryTarget))
+                {
+                    File.Delete(temporaryTarget);
+                }
+            }
+            catch
+            {
+                // Best-effort cleanup; the source and destination remain intact.
+            }
+        }
+    }
+
+    private static void ValidateTransfer(IReadOnlyList<string> sources, string targetDirectory)
+    {
+        var target = Path.GetFullPath(targetDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+
+        foreach (var source in sources)
+        {
+            var fullSource = Path.GetFullPath(source)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(fullSource, target.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
+                || target.StartsWith(fullSource + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new IOException("Нельзя копировать или перемещать папку в саму себя или её подпапку.");
+            }
         }
     }
 

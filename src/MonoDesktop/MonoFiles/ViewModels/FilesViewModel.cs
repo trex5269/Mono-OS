@@ -8,6 +8,8 @@ using MonoDesktop.MonoFiles.Archives;
 using MonoDesktop.MonoFiles.Services;
 using MonoDesktop.MonoFiles.Models;
 using MonoDesktop.Services;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
 
 namespace MonoDesktop.MonoFiles.ViewModels;
 
@@ -21,14 +23,18 @@ public partial class FilesViewModel : ObservableObject
 
     private IReadOnlyList<string>? _clipboardPaths;
     private bool _clipboardIsCut;
+    private DataPackageOperation _clipboardOperation;
     private CancellationTokenSource? _operationCts;
 
-    public FilesViewModel(FileOperationsService fileOperations, ArchiveService archiveService)
+    public FilesViewModel(
+        FileOperationsService fileOperations,
+        ArchiveService archiveService,
+        MonoSettingsService settings)
     {
         _fileOperations = fileOperations;
         _archiveService = archiveService;
         Entries = new ObservableCollection<FileSystemEntry>();
-        CurrentPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        CurrentPath = settings.FilesStartFolder;
     }
 
     /// <summary>Текущий адрес (папка или «::{Drives}»).</summary>
@@ -50,6 +56,16 @@ public partial class FilesViewModel : ObservableObject
     /// <summary>Выделенный элемент.</summary>
     [ObservableProperty]
     public partial FileSystemEntry? SelectedEntry { get; set; }
+
+    public IReadOnlyList<FileSystemEntry> SelectedEntries { get; private set; }
+        = Array.Empty<FileSystemEntry>();
+
+    public void SetSelectedEntries(IEnumerable<FileSystemEntry> entries)
+    {
+        SelectedEntries = entries.ToList();
+        SelectedEntry = SelectedEntries.FirstOrDefault();
+        OnPropertyChanged(nameof(HasClipboard));
+    }
 
     /// <summary>Выполняется длительная операция (копирование/перемещение).</summary>
     [ObservableProperty]
@@ -254,30 +270,49 @@ public partial class FilesViewModel : ObservableObject
         }
     }
 
-    /// <summary>Копировать выделенный в буфер Mono Files.</summary>
-    public void CopySelected()
+    /// <summary>Копирует все выбранные элементы в системный Windows clipboard.</summary>
+    public Task CopySelectedAsync() => SetClipboardAsync(DataPackageOperation.Copy);
+
+    /// <summary>Вырезает все выбранные элементы в системный Windows clipboard.</summary>
+    public Task CutSelectedAsync() => SetClipboardAsync(DataPackageOperation.Move);
+
+    private async Task SetClipboardAsync(DataPackageOperation operation)
     {
-        if (SelectedEntry is null)
+        var paths = SelectedEntries.Count > 0
+            ? SelectedEntries.Select(entry => entry.FullPath).ToList()
+            : SelectedEntry is null ? new List<string>() : new List<string> { SelectedEntry.FullPath };
+        if (paths.Count == 0)
         {
             return;
         }
 
-        _clipboardPaths = new[] { SelectedEntry.FullPath };
-        _clipboardIsCut = false;
-        StatusText = $"Скопировано: {SelectedEntry.Name}";
-    }
+        var items = new List<IStorageItem>();
+        foreach (var path in paths)
+        {
+            if (File.Exists(path))
+            {
+                items.Add(await StorageFile.GetFileFromPathAsync(path));
+            }
+            else if (Directory.Exists(path))
+            {
+                items.Add(await StorageFolder.GetFolderFromPathAsync(path));
+            }
+        }
 
-    /// <summary>Вырезать выделенный в буфер Mono Files.</summary>
-    public void CutSelected()
-    {
-        if (SelectedEntry is null)
+        if (items.Count == 0)
         {
             return;
         }
 
-        _clipboardPaths = new[] { SelectedEntry.FullPath };
-        _clipboardIsCut = true;
-        StatusText = $"Вырезано: {SelectedEntry.Name}";
+        var package = new DataPackage { RequestedOperation = operation };
+        package.SetStorageItems(items);
+        Clipboard.SetContent(package);
+        _clipboardPaths = paths;
+        _clipboardIsCut = operation == DataPackageOperation.Move;
+        _clipboardOperation = operation;
+        StatusText = operation == DataPackageOperation.Move
+            ? $"Вырезано элементов: {items.Count}"
+            : $"Скопировано элементов: {items.Count}";
     }
 
     /// <summary>
@@ -287,8 +322,10 @@ public partial class FilesViewModel : ObservableObject
     public async System.Threading.Tasks.Task PasteAsync(
         Func<ConflictInfo, Task<ConflictResponse?>>? askConflict)
     {
+        await LoadSystemClipboardAsync();
         if (_clipboardPaths is null || _clipboardPaths.Count == 0)
         {
+            StatusText = "Буфер обмена пуст.";
             return;
         }
 
@@ -340,6 +377,33 @@ public partial class FilesViewModel : ObservableObject
             IsOperationActive = false;
             _operationCts.Dispose();
             _operationCts = null;
+        }
+    }
+
+    private async Task LoadSystemClipboardAsync()
+    {
+        try
+        {
+            var package = Clipboard.GetContent();
+            if (!package.Contains(StandardDataFormats.StorageItems))
+            {
+                return;
+            }
+
+            var items = await package.GetStorageItemsAsync();
+            var paths = items.Select(item => item.Path).Where(path => !string.IsNullOrWhiteSpace(path)).ToList();
+            if (paths.Count == 0)
+            {
+                return;
+            }
+
+            _clipboardPaths = paths;
+            _clipboardOperation = package.RequestedOperation;
+            _clipboardIsCut = _clipboardOperation == DataPackageOperation.Move;
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Не удалось прочитать буфер обмена: {ex.Message}";
         }
     }
 

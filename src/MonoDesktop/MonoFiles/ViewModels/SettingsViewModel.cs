@@ -51,8 +51,7 @@ public partial class SettingsViewModel : ObservableObject
     /// <summary>Загрузка настроек при открытии страницы.</summary>
     public void Load()
     {
-        _isSystemMode = _themeService.CurrentTheme == Theme.Default;
-        _isSystemMode = _isSystemMode;
+        IsSystemMode = _themeService.CurrentTheme == Theme.Default;
         IsLightMode = _themeService.CurrentTheme == Theme.Light;
         IsDarkMode = _themeService.CurrentTheme == Theme.Dark;
         FilesStartFolder = _settings.FilesStartFolder;

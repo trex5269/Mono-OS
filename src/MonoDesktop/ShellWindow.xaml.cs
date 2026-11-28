@@ -49,6 +49,7 @@ public sealed partial class ShellWindow : Window
         // страницы при инициализации уже должны видеть сохранённую тему.
         App.Services.GetRequiredService<ThemeService>()
             .Initialize(themeRoot: RootGrid, dispatcherQueue: DispatcherQueue.GetForCurrentThread());
+        App.Services.GetRequiredService<MonoSettingsService>().Initialize();
 
         ContentFrame.Navigate(typeof(DesktopPage));
 
@@ -62,6 +63,10 @@ public sealed partial class ShellWindow : Window
         WeakReferenceMessenger.Default.Register<OpenMonoFilesMessage>(
             this, (recipient, _) => ((ShellWindow)recipient).ContentFrame
                 .Navigate(typeof(MonoFiles.Pages.MonoFilesPage)));
+
+        WeakReferenceMessenger.Default.Register<OpenSettingsMessage>(
+            this, (recipient, _) => ((ShellWindow)recipient).ContentFrame
+                .Navigate(typeof(MonoFiles.Pages.SettingsPage)));
 
         // «Рабочий стол»: возврат на десктоп-страницу (Esc/F11-стиль навигации).
         WeakReferenceMessenger.Default.Register<ShowDesktopMessage>(

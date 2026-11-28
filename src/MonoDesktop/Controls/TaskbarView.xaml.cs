@@ -10,6 +10,8 @@ namespace MonoDesktop.Controls;
 
 public sealed partial class TaskbarView : UserControl
 {
+    private MonoDesktop.ViewModels.DockChipItem? _contextChip;
+
     public TaskbarViewModel ViewModel { get; }
 
     public TaskbarView()
@@ -42,6 +44,10 @@ public sealed partial class TaskbarView : UserControl
         => WeakReferenceMessenger.Default
             .Send(new MonoDesktop.Messages.OpenMonoFilesMessage());
 
+    private void OnSettingsClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default
+            .Send(new MonoDesktop.Messages.OpenSettingsMessage());
+
     private void OnSwitcherClick(object sender, RoutedEventArgs e)
         => WeakReferenceMessenger.Default
             .Send(new MonoDesktop.Messages.ToggleSwitcherMessage());
@@ -56,12 +62,13 @@ public sealed partial class TaskbarView : UserControl
     /// </summary>
     private void OnChipMenuOpening(object sender, object e)
     {
-        if ((sender as FrameworkElement)?.ContextFlyout is not MenuFlyout menu
+        if (sender is not MenuFlyout menu
             || (menu.Target as FrameworkElement)?.DataContext is not MonoDesktop.ViewModels.DockChipItem chip)
         {
             return;
         }
 
+        _contextChip = chip;
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
         {
             item.Visibility = item.Text switch
@@ -87,12 +94,14 @@ public sealed partial class TaskbarView : UserControl
         }
     }
 
-    private static MonoDesktop.ViewModels.DockChipItem? ChipFromDataContext(object sender)
-        => (sender as FrameworkElement)?.DataContext as MonoDesktop.ViewModels.DockChipItem;
+    private MonoDesktop.ViewModels.DockChipItem? ChipFromMenuItem(object sender)
+        => sender is MenuFlyoutItem
+            ? _contextChip
+            : (sender as FrameworkElement)?.DataContext as MonoDesktop.ViewModels.DockChipItem;
 
     private void OnWindowLaunchClick(object sender, RoutedEventArgs e)
     {
-        var chip = ChipFromDataContext(sender);
+        var chip = ChipFromMenuItem(sender);
         if (chip is not null)
         {
             ViewModel.ActivateOrMinimizeCommand.Execute(chip);
@@ -101,7 +110,7 @@ public sealed partial class TaskbarView : UserControl
 
     private void OnWindowPinClick(object sender, RoutedEventArgs e)
     {
-        var chip = ChipFromDataContext(sender);
+        var chip = ChipFromMenuItem(sender);
         if (chip is not null)
         {
             ViewModel.PinRunning(chip);
@@ -110,7 +119,7 @@ public sealed partial class TaskbarView : UserControl
 
     private void OnWindowUnpinClick(object sender, RoutedEventArgs e)
     {
-        var chip = ChipFromDataContext(sender);
+        var chip = ChipFromMenuItem(sender);
         if (chip is not null)
         {
             ViewModel.Unpin(chip);
@@ -119,7 +128,7 @@ public sealed partial class TaskbarView : UserControl
 
     private void OnWindowMinimizeClick(object sender, RoutedEventArgs e)
     {
-        var chip = ChipFromDataContext(sender);
+        var chip = ChipFromMenuItem(sender);
         if (chip is not null)
         {
             ViewModel.MinimizeWindowCommand.Execute(chip);
@@ -128,7 +137,7 @@ public sealed partial class TaskbarView : UserControl
 
     private void OnWindowMaximizeClick(object sender, RoutedEventArgs e)
     {
-        var chip = ChipFromDataContext(sender);
+        var chip = ChipFromMenuItem(sender);
         if (chip is not null)
         {
             ViewModel.MaximizeWindowCommand.Execute(chip);
@@ -137,7 +146,7 @@ public sealed partial class TaskbarView : UserControl
 
     private void OnWindowCloseClick(object sender, RoutedEventArgs e)
     {
-        var chip = ChipFromDataContext(sender);
+        var chip = ChipFromMenuItem(sender);
         if (chip is not null)
         {
             ViewModel.CloseWindowCommand.Execute(chip);
