@@ -38,6 +38,12 @@ public sealed record MonoDataPaths
     /// <summary>Снимок состояния сессии (Stage 8.2): страница, папка Files, режим окна.</summary>
     public string SessionFile => Path.Combine(Root, "session.json");
 
+    /// <summary>Heartbeat живого процесса Mono (Stage 8.3): детект аварийного завершения.</summary>
+    public string HeartbeatFile => Path.Combine(Root, "heartbeat.json");
+
+    /// <summary>Счётчик подряд аварийных стартов для Safe Mode (Stage 8.3).</summary>
+    public string RecoveryStateFile => Path.Combine(Root, "recovery.json");
+
     /// <summary>Кэш иконок приложений/окон (Platform/IconCache, PNG-файлы).</summary>
     public string IconsDirectory => Path.Combine(Root, "icons");
 
