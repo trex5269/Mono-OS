@@ -70,6 +70,8 @@ public partial class App : Application
         services.AddSingleton<WindowMonitorService>();
         services.AddSingleton<WindowActionsService>();
         services.AddSingleton<DockService>();
+        services.AddSingleton<AudioService>();
+        services.AddSingleton<NetworkStatusService>();
 
         services.AddSingleton<AppLibraryService>();
         services.AddSingleton<AppLibraryViewModel>();

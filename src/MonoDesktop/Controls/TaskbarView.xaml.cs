@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using System.Linq;
 using MonoDesktop.Services;
 using MonoDesktop.ViewModels;
@@ -151,5 +152,19 @@ public sealed partial class TaskbarView : UserControl
         {
             ViewModel.CloseWindowCommand.Execute(chip);
         }
+    }
+
+    // ================== Системный трей (Stage 7.5) ==================
+
+    /// <summary>Слайдер не биндим напрямую: значение применяется при каждом сдвиге.</summary>
+    private void OnVolumeSliderChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        ViewModel.SetVolumePercent((int)e.NewValue);
+    }
+
+    /// <summary>Открытие флайаута: слайдер синхронизируется с текущей громкостью.</summary>
+    private void OnVolumeFlyoutOpening(object sender, object e)
+    {
+        VolumeSlider.Value = ViewModel.VolumePercent;
     }
 }

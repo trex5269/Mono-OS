@@ -20,6 +20,8 @@ public partial class TaskbarViewModel : ObservableObject
     private readonly WindowMonitorService _windowMonitor;
     private readonly WindowActionsService _windowActions;
     private readonly DockService _dock;
+    private readonly AudioService _audio;
+    private readonly NetworkStatusService _network;
 
     /// <summary>Подавляет применение темы при программной установке начального значения.</summary>
     private bool _suppressThemeApply;
@@ -29,13 +31,17 @@ public partial class TaskbarViewModel : ObservableObject
         ThemeService themeService,
         WindowMonitorService windowMonitor,
         WindowActionsService windowActions,
-        DockService dock)
+        DockService dock,
+        AudioService audio,
+        NetworkStatusService network)
     {
         _clock = clock;
         _themeService = themeService;
         _windowMonitor = windowMonitor;
         _windowActions = windowActions;
         _dock = dock;
+        _audio = audio;
+        _network = network;
 
         // Синхронизируем тумблер с ФАКТИЧЕСКОЙ темой (в т.ч. при живой смене
         // системной в режиме Default). Подавляем применение, чтобы не зациклить
@@ -99,6 +105,33 @@ public partial class TaskbarViewModel : ObservableObject
     /// <summary>Статусная строка дока (ошибки запуска, закрепление).</summary>
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
+
+    // ================== Системный трей (Stage 7.5) ==================
+
+    /// <summary>Громкость 0..100 (обновляется тиком часов и слайдером).</summary>
+    [ObservableProperty]
+    public partial int VolumePercent { get; set; }
+
+    /// <summary>Глиф громкости Segoe MDL2 (mute/тихо/громко).</summary>
+    [ObservableProperty]
+    public partial string VolumeGlyph { get; set; } = "\uE74F";
+
+    /// <summary>Звук выключен. Двусторонне связан с переключателем в флайауте.</summary>
+    [ObservableProperty]
+    public partial bool IsMuted { get; set; }
+
+    /// <summary>Текст состояния сети (флайаут/подсказка).</summary>
+    [ObservableProperty]
+    public partial string NetworkText { get; set; } = "Нет подключения к сети";
+
+    /// <summary>Глиф сети (Wi-Fi/Ethernet).</summary>
+    [ObservableProperty]
+    public partial string NetworkGlyph { get; set; } = "\uE701";
+
+    /// <summary>Язык активной раскладки («ENG»/«РУС»…).</summary>
+    [ObservableProperty]
+    public partial string LanguageText { get; set; } = string.Empty;
+
 
     /// <summary>Синхронизирует положение тумблера с эффективной темой (без применения).</summary>
     public void Initialize()
@@ -222,10 +255,70 @@ public partial class TaskbarViewModel : ObservableObject
         }
     }
 
+    partial void OnIsMutedChanged(bool value)
+    {
+        _audio.SetMuted(value);
+        VolumeGlyph = Core.TrayIndicators.VolumeGlyph(value, VolumePercent);
+    }
+
+    /// <summary>Установить громкость из флайаута (слайдер).</summary>
+    public void SetVolumePercent(int percent)
+    {
+        VolumePercent = Core.TrayIndicators.NormalizePercent(percent);
+        _audio.SetVolumePercent(VolumePercent);
+        VolumeGlyph = Core.TrayIndicators.VolumeGlyph(IsMuted, VolumePercent);
+    }
+
     private void UpdateFromClock(DateTime now)
     {
         CurrentTime = MonoTimeFormatter.ToShortTime(now);
         CurrentDate = MonoTimeFormatter.ToNumericDate(now);
+        RefreshTray();
+    }
+
+    /// <summary>
+    /// Трей: громкость, сеть и язык активного окна опрашиваются раз в секунду —
+    /// без системных колбэков; сбои не должны влиять на часы и док.
+    /// </summary>
+    private void RefreshTray()
+    {
+        try
+        {
+            var audio = _audio.GetState();
+            VolumePercent = audio.VolumePercent;
+            if (IsMuted != audio.IsMuted)
+            {
+                IsMuted = audio.IsMuted;
+            }
+            else
+            {
+                VolumeGlyph = Core.TrayIndicators.VolumeGlyph(audio.IsMuted, audio.VolumePercent);
+            }
+        }
+        catch (Exception)
+        {
+            // Нет аудиоустройства — индикатор остаётся в последнем состоянии.
+        }
+
+        try
+        {
+            var net = _network.GetStatus();
+            NetworkText = Core.TrayIndicators.FormatNetwork(
+                net.Connected, net.HasInternet, net.ProfileName);
+            NetworkGlyph = Core.TrayIndicators.NetworkGlyph(net.IsWlan);
+        }
+        catch (Exception)
+        {
+        }
+
+        try
+        {
+            LanguageText = Core.TrayIndicators.FormatLanguageTag(
+                Platform.KeyboardLayoutInterop.GetForegroundLayout());
+        }
+        catch (Exception)
+        {
+        }
     }
 
     /// <summary>Пересборка полосы из закреплений и живых окон.</summary>
