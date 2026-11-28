@@ -5,6 +5,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using MonoDesktop.Platform;
 using MonoDesktop.Messages;
 using MonoDesktop.MonoFiles.Models;
 using MonoDesktop.MonoFiles.Services;
@@ -25,6 +26,12 @@ public sealed partial class ShellWindow : Window
     /// <summary>ViewModel лаунчера приложений (до InitializeComponent: нужен x:Bind).</summary>
     public AppLibraryViewModel AppLibraryViewModel { get; } =
         App.Services.GetRequiredService<AppLibraryViewModel>();
+
+    /// <summary>ViewModel переключателя окон.</summary>
+    public MonoFiles.ViewModels.SwitcherViewModel SwitcherViewModel { get; } =
+        App.Services.GetRequiredService<MonoFiles.ViewModels.SwitcherViewModel>();
+
+    private HotkeyRegistration? _hotkey;
 
     public ShellWindow()
     {
@@ -64,8 +71,25 @@ public sealed partial class ShellWindow : Window
         WeakReferenceMessenger.Default.Register<ToggleAppLibraryMessage>(
             this, (recipient, _) => ((ShellWindow)recipient).ToggleAppLibrary());
 
+        // Переключатель окон (меню Mono / Alt+Tab после RegisterHotKey).
+        WeakReferenceMessenger.Default.Register<ToggleSwitcherMessage>(
+            this, (recipient, _) => ((ShellWindow)recipient).ToggleSwitcher());
+
         // Приложение запущено из лаунчера — закрываем сетку.
         AppLibraryViewModel.AppLaunched += (_, _) => HideAppLibrary();
+
+        // Переключатель окон: активировано окно — свитчер закрывается.
+        SwitcherViewModel.WindowActivated += (_, _) => HideSwitcher();
+
+        // Alt+Tab → свитчер Mono (RegisterHotKey на message-only окне,
+        // без хуков клавиатуры). Событие из фонового потока — маршалинг на UI.
+        _hotkey = HotkeyRegistration.TryRegisterAltTabSwitcher();
+        if (_hotkey is not null)
+        {
+            var dispatcher = DispatcherQueue.GetForCurrentThread();
+            _hotkey.HotkeyPressed += _ =>
+                dispatcher?.TryEnqueue(() => ToggleSwitcher());
+        }
 
         // Сообщаем панели задач исходное состояние (запускаемся в полном экране).
         WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
@@ -79,6 +103,7 @@ public sealed partial class ShellWindow : Window
         {
             // Корректно снимаем подписки на системные события темы.
             App.Services.GetRequiredService<ThemeService>().Dispose();
+            _hotkey?.Dispose();
             Design.Shadow.UnregisterReceiver(Wallpaper);
             WeakReferenceMessenger.Default.UnregisterAll(this);
         };
@@ -96,13 +121,22 @@ public sealed partial class ShellWindow : Window
         }
         else if (e.Key == Windows.System.VirtualKey.Escape)
         {
-            // Esc: сначала закрыть лаунчер, затем Mono Files → рабочий стол.
+            // Esc: свитчер → лаунчер → Mono Files (возврат на рабочий стол).
+            if (SwitcherOverlay.Visibility == Visibility.Visible)
+            {
+                HideSwitcher();
+                e.Handled = true;
+                return;
+            }
+
             if (AppLibraryOverlay.Visibility == Visibility.Visible)
             {
                 HideAppLibrary();
                 e.Handled = true;
+                return;
             }
-            else if (ContentFrame.CurrentSourcePageType == typeof(MonoFiles.Pages.MonoFilesPage))
+
+            if (ContentFrame.CurrentSourcePageType == typeof(MonoFiles.Pages.MonoFilesPage))
             {
                 GoToDesktop();
                 e.Handled = true;
@@ -213,5 +247,103 @@ public sealed partial class ShellWindow : Window
             AppWindow.SetPresenter(_overlappedPresenter);
             _overlappedPresenter.Maximize();
         }
+    }
+
+    // ================== Переключатель окон ==================
+
+    private void ToggleSwitcher()
+    {
+        if (SwitcherOverlay.Visibility == Visibility.Visible)
+        {
+            HideSwitcher();
+        }
+        else
+        {
+            ShowSwitcher();
+        }
+    }
+
+    private void ShowSwitcher()
+    {
+        SwitcherViewModel.Refresh();
+        SwitcherOverlay.Visibility = Visibility.Visible;
+        SwitcherGrid.SelectedIndex = IndexOfForeground();
+        _ = SwitcherGrid.Focus(FocusState.Programmatic);
+    }
+
+    private void HideSwitcher()
+        => SwitcherOverlay.Visibility = Visibility.Collapsed;
+
+    private void OnSwitcherBackdropTapped(object sender, TappedRoutedEventArgs e)
+        => HideSwitcher();
+
+    private void OnSwitcherPanelTapped(object sender, TappedRoutedEventArgs e)
+        => e.Handled = true;
+
+    private void OnSwitcherItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is MonoFiles.ViewModels.SwitcherTileItem tile)
+        {
+            SwitcherViewModel.ActivateCommand.Execute(tile);
+        }
+    }
+
+    private void OnSwitcherTileClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is MonoFiles.ViewModels.SwitcherTileItem tile)
+        {
+            SwitcherViewModel.ActivateCommand.Execute(tile);
+        }
+    }
+
+    private void OnSwitcherKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        var count = SwitcherViewModel.Windows.Count;
+        if (count == 0)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Windows.System.VirtualKey.Left:
+            case Windows.System.VirtualKey.Up:
+                SwitcherGrid.SelectedIndex = Math.Max(0, SwitcherGrid.SelectedIndex - 1);
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Right:
+            case Windows.System.VirtualKey.Down:
+            case Windows.System.VirtualKey.Tab:
+                SwitcherGrid.SelectedIndex = Math.Min(count - 1, SwitcherGrid.SelectedIndex + 1);
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Enter:
+            case Windows.System.VirtualKey.Space:
+                if (SwitcherGrid.SelectedItem is MonoFiles.ViewModels.SwitcherTileItem tile)
+                {
+                    SwitcherViewModel.ActivateCommand.Execute(tile);
+                }
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Escape:
+                HideSwitcher();
+                e.Handled = true;
+                break;
+        }
+    }
+
+    /// <summary>Индекс окна переднего плана в списке свитчера.</summary>
+    private int IndexOfForeground()
+    {
+        var fg = App.Services.GetRequiredService<WindowMonitorService>().ForegroundKey;
+        for (var i = 0; i < SwitcherViewModel.Windows.Count; i++)
+        {
+            if (SwitcherViewModel.Windows[i].Hwnd == fg)
+            {
+                return i;
+            }
+        }
+
+        return 0;
     }
 }

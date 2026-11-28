@@ -70,6 +70,7 @@ public partial class App : Application
 
         services.AddSingleton<AppLibraryService>();
         services.AddSingleton<AppLibraryViewModel>();
+        services.AddSingleton<MonoFiles.ViewModels.SwitcherViewModel>();
 
         // Mono Files
         services.AddSingleton<FilesViewModel>();

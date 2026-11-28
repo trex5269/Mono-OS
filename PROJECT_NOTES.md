@@ -125,8 +125,19 @@ MonoOS/
 
 ## 📊 Текущее состояние
 
-- **Статус:** Stage 5 (Mono Files — файловый менеджер) — завершён
-- **Коммиты:** `b5d659f` S0 → `ff9a6d2` S1 → `daec6fd` S2 → `adf988a` Fix → `b4fc65f` S3 → `fe4a265` S3.1 → `0a79c65` S4.1 → `d531964` S4.2 → `906a722` S4.3 → `da40503` S4.4 → `7d947b8` S5.1 → `d4f1eb2` S5.2 → `8adfb09` S5.3 → `4ba6c0e` S5.4+5.5 → `decaa95` S5.6
+- **Статус:** Stage 6 (App Launcher + Window Management) — завершён
+- **Коммиты:** `b5d659f` S0 → `ff9a6d2` S1 → `daec6fd` S2 → `adf988a` Fix → `b4fc65f` S3 → `fe4a265` S3.1 → `0a79c65` S4.1 → `d531964` S4.2 → `906a722` S4.3 → `da40503` S4.4 → `7d947b8` S5.1 → `d4f1eb2` S5.2 → `8adfb09` S5.3 → `4ba6c0e` S5.4+5.5 → `decaa95` S5.6 → `1ca33f0` S6.1 → `24c1c25` S6.2 → S6.3/S6.4
+
+### 🖥 App Launcher + Window Management (Stage 6)
+- **Platform/** — изолированный Win32/WinRT-слой (без логики решений): WindowInterop (EnumWindows/DWM-cloaked/операции/фокус), AppDiscovery (PackageManager MSIX + Start Menu .lnk через IShellLinkW), AppLauncher (IApplicationActivationManager / ShellExecute), IconCache (SHGetFileInfo HICON→PNG, SHA256-ключи, `%LocalAppData%\MonoOS\icons`), HotkeyRegistration + MessageWindow (RegisterHotKey на message-only окне — безопасный Alt+Tab, без хуков клавиатуры)
+- **WindowMonitorService**: снапшот каждые 1,5 с → WindowFilterRules → WindowCatalogDiff → события; **WindowActionsService**: операции окон
+- **Полоса окон в доке**: моно-чипы (буква), индикатор активного, клик=фокус/свернуть, ПКМ=Свернуть/Развернуть/Закрыть
+- **Лаунчер**: выпадающая acrylic-сетка над доком (660×480), 172 приложения с **настоящими иконками** (PNG-кэш), поиск, клик=запуск (+закрытие), MSIX через ActivationManager, .lnk через ShellExecute
+- **Switcher**: Alt+Tab → acrylic-оверлей (сетка окон, стрелки/Enter/Tab/Esc, клик), выбранным становится окно переднего плана; безопасный RegisterHotKey на message-only окне (`Platform/MessageWindow`), fallback при занятой комбинации
+- **Исправленные проблемы**: x:Bind к record в DataTemplate падал runtime-кастомом (AppEntry → sealed class + AppTileItem-обёртка с ImageSource); x:Bind-функции в GridView-шаблоне + ImageSource-биндинги вызывали WMC9999-краш компилятора (ru-локаль WinAppSDK 2.7) → биндинги через item-свойства; MSIX-логотипы не-PNG форматов (JPG/SVG) валидируются сигнатурой; недоступные .lnk отфильтровываются
+- **Тесты: 86/86** (+18: WindowFilterRules 9, WindowCatalogDiff 5, стартовые 4)
+
+### 📁 Mono Files (Stage 5)
 
 ### 📁 Mono Files (Stage 5)
 - **Модуль:** `MonoFiles/` (страница + VM) + `Services/FileOperationsService` + `MonoFiles/Archives/` + чистая логика `Core/` (MonoPathFormatter, MonoPathMatcher, ConflictResolver, SafePathValidator)

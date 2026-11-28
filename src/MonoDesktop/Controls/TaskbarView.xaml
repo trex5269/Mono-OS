@@ -56,6 +56,7 @@
             <MenuFlyoutSeparator/>
             <MenuFlyoutItem Text="Приложения" Click="OnAppsClick"/>
             <MenuFlyoutItem Text="Файлы" Click="OnFilesClick"/>
+            <MenuFlyoutItem Text="Переключатель окон" Click="OnSwitcherClick"/>
             <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
             <MenuFlyoutItem Text="Настройки — скоро" IsEnabled="False"/>
           </MenuFlyout>
