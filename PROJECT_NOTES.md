@@ -133,7 +133,7 @@ MonoOS/
 - **WindowMonitorService**: снапшот каждые 1,5 с → WindowFilterRules → WindowCatalogDiff → события; **WindowActionsService**: операции окон
 - **Полоса окон в доке**: моно-чипы (буква), индикатор активного, клик=фокус/свернуть, ПКМ=Свернуть/Развернуть/Закрыть
 - **Лаунчер**: выпадающая acrylic-сетка над доком (660×480), 172 приложения с **настоящими иконками** (PNG-кэш), поиск, клик=запуск (+закрытие), MSIX через ActivationManager, .lnk через ShellExecute
-- **Switcher**: Alt+Tab → acrylic-оверлей (сетка окон, стрелки/Enter/Tab/Esc, клик), выбранным становится окно переднего плана; безопасный RegisterHotKey на message-only окне (`Platform/MessageWindow`), fallback при занятой комбинации
+- **Switcher**: Ctrl+Alt+T → acrylic-оверлей (сетка окон, стрелки/Enter/Tab/Esc, клик), выбранным становится окно переднего плана; RegisterHotKey на message-only окне (`Platform/MessageWindow`). ВАЖНО: Alt+Tab зарезервирован системой Windows (RegisterHotKey → error 1409 даже без Mono, проверено диагностикой) — перехват возможен только через LL-хуки (рискованно, не используем); физический Alt+Tab открывает системный переключатель
 - **Исправленные проблемы**: x:Bind к record в DataTemplate падал runtime-кастомом (AppEntry → sealed class + AppTileItem-обёртка с ImageSource); x:Bind-функции в GridView-шаблоне + ImageSource-биндинги вызывали WMC9999-краш компилятора (ru-локаль WinAppSDK 2.7) → биндинги через item-свойства; MSIX-логотипы не-PNG форматов (JPG/SVG) валидируются сигнатурой; недоступные .lnk отфильтровываются
 - **Тесты: 86/86** (+18: WindowFilterRules 9, WindowCatalogDiff 5, стартовые 4)
 
