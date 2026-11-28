@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
+using System.IO;
 using MonoDesktop.MonoFiles.ViewModels;
 using MonoDesktop.MonoFiles.Services;
 using MonoDesktop.MonoFiles.Archives;
@@ -24,6 +25,35 @@ public partial class App : Application
     {
         InitializeComponent();
         Services = BuildServices();
+
+        AttachDiagnostics();
+    }
+
+    /// <summary>Временная диагностика падений лаунчера (Stage 6.2): файл-лог в %TEMP%.</summary>
+    private void AttachDiagnostics()
+    {
+        var logPath = Path.Combine(Path.GetTempPath(), "mono_crash.log");
+        var log = (string line) =>
+        {
+            try
+            {
+                File.AppendAllText(logPath,
+                    DateTime.Now.ToString("HH:mm:ss.fff") + " " + line + Environment.NewLine);
+            }
+            catch { /* диагностика не должна ронять приложение */ }
+        };
+
+        this.DebugSettings.BindingFailed += (_, e) =>
+            log($"[BindingFailed] {e.Message}");
+
+        this.UnhandledException += (_, e) =>
+        {
+            log($"[Unhandled] {e.Message}");
+            log($"[Unhandled-ST] {e.Exception?.StackTrace}");
+            e.Handled = false;
+        };
+
+        log("=== app start ===");
     }
 
     private static IServiceProvider BuildServices()
@@ -37,6 +67,9 @@ public partial class App : Application
         services.AddSingleton<FileOperationsService>();
         services.AddSingleton<WindowMonitorService>();
         services.AddSingleton<WindowActionsService>();
+
+        services.AddSingleton<AppLibraryService>();
+        services.AddSingleton<AppLibraryViewModel>();
 
         // Mono Files
         services.AddSingleton<FilesViewModel>();

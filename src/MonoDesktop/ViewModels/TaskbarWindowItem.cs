@@ -21,7 +21,7 @@ public partial class TaskbarWindowItem : ObservableObject
     }
 
     [ObservableProperty]
-    private bool _isActive;
+    public partial bool IsActive { get; set; }
 
     /// <summary>Индикатор активного окна (полоска под чипом).</summary>
     public Microsoft.UI.Xaml.Visibility IndicatorVisibility

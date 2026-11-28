@@ -33,6 +33,10 @@ public sealed partial class TaskbarView : UserControl
         new AboutWindow().Activate();
     }
 
+    private void OnAppsClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default
+            .Send(new MonoDesktop.Messages.ToggleAppLibraryMessage());
+
     private void OnFilesClick(object sender, RoutedEventArgs e)
         => WeakReferenceMessenger.Default
             .Send(new MonoDesktop.Messages.OpenMonoFilesMessage());

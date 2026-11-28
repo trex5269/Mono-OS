@@ -3,8 +3,12 @@ using Microsoft.UI.Windowing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using MonoDesktop.Messages;
+using MonoDesktop.MonoFiles.Models;
+using MonoDesktop.MonoFiles.Services;
+using MonoDesktop.MonoFiles.ViewModels;
 using MonoDesktop.Pages;
 using MonoDesktop.Services;
 
@@ -17,6 +21,10 @@ namespace MonoDesktop;
 public sealed partial class ShellWindow : Window
 {
     private OverlappedPresenter? _overlappedPresenter;
+
+    /// <summary>ViewModel лаунчера приложений (до InitializeComponent: нужен x:Bind).</summary>
+    public AppLibraryViewModel AppLibraryViewModel { get; } =
+        App.Services.GetRequiredService<AppLibraryViewModel>();
 
     public ShellWindow()
     {
@@ -52,6 +60,13 @@ public sealed partial class ShellWindow : Window
         WeakReferenceMessenger.Default.Register<ShowDesktopMessage>(
             this, (recipient, _) => ((ShellWindow)recipient).GoToDesktop());
 
+        // Лаунчер приложений (сетка над доком).
+        WeakReferenceMessenger.Default.Register<ToggleAppLibraryMessage>(
+            this, (recipient, _) => ((ShellWindow)recipient).ToggleAppLibrary());
+
+        // Приложение запущено из лаунчера — закрываем сетку.
+        AppLibraryViewModel.AppLaunched += (_, _) => HideAppLibrary();
+
         // Сообщаем панели задач исходное состояние (запускаемся в полном экране).
         WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
 
@@ -79,33 +94,76 @@ public sealed partial class ShellWindow : Window
             ToggleFullScreen();
             e.Handled = true;
         }
-        else if (e.Key == Windows.System.VirtualKey.Escape
-                 && ContentFrame.CurrentSourcePageType == typeof(MonoFiles.Pages.MonoFilesPage))
+        else if (e.Key == Windows.System.VirtualKey.Escape)
         {
-            // Esc из Mono Files — возврат на рабочий стол.
-            GoToDesktop();
-            e.Handled = true;
+            // Esc: сначала закрыть лаунчер, затем Mono Files → рабочий стол.
+            if (AppLibraryOverlay.Visibility == Visibility.Visible)
+            {
+                HideAppLibrary();
+                e.Handled = true;
+            }
+            else if (ContentFrame.CurrentSourcePageType == typeof(MonoFiles.Pages.MonoFilesPage))
+            {
+                GoToDesktop();
+                e.Handled = true;
+            }
         }
     }
 
-    /// <summary>Переключает полноэкранный/оконный режим и уведомляет панель задач.</summary>
-    private void ToggleFullScreen()
+    // ================== Лаунчер приложений ==================
+
+    private void ToggleAppLibrary()
     {
-        if (IsFullScreen)
+        if (AppLibraryOverlay.Visibility == Visibility.Visible)
         {
-            ExitFullScreen();
+            HideAppLibrary();
         }
         else
         {
-            EnterFullScreen();
+            ShowAppLibrary();
         }
-
-        WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
     }
 
-    /// <summary>
-    /// Возврат на рабочий стол: Esc из Mono Files / пункт меню «Рабочий стол».
-    /// </summary>
+    private void ShowAppLibrary()
+    {
+        AppLibraryOverlay.Visibility = Visibility.Visible;
+        _ = AppLibraryViewModel.LoadAsync();
+        _ = AppSearchBox.Focus(FocusState.Programmatic);
+    }
+
+    private void HideAppLibrary()
+    {
+        AppLibraryOverlay.Visibility = Visibility.Collapsed;
+        AppLibraryViewModel.SearchText = string.Empty;
+        AppSearchBox.Text = string.Empty;
+    }
+
+    private void OnAppLibraryBackdropTapped(object sender, TappedRoutedEventArgs e)
+        => HideAppLibrary();
+
+    private void OnAppLibraryPanelTapped(object sender, TappedRoutedEventArgs e)
+        => e.Handled = true;
+
+    private void OnAppSearchTextChanged(object sender, TextChangedEventArgs e)
+        => AppLibraryViewModel.SearchText = AppSearchBox.Text;
+
+    private void OnAppItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is AppTileItem tile)
+        {
+            AppLibraryViewModel.LaunchCommand.Execute(tile);
+        }
+    }
+
+    private void OnAppItemLaunchClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is AppTileItem tile)
+        {
+            AppLibraryViewModel.LaunchCommand.Execute(tile);
+        }
+    }
+
+    /// <summary>Возврат на рабочий стол (Esc / пункт меню).</summary>
     private void GoToDesktop()
     {
         var currentPage = ContentFrame.CurrentSourcePageType;
@@ -122,6 +180,21 @@ public sealed partial class ShellWindow : Window
         {
             ContentFrame.Navigate(typeof(DesktopPage));
         }
+    }
+
+    /// <summary>Переключает полноэкранный/оконный режим и уведомляет панель задач.</summary>
+    private void ToggleFullScreen()
+    {
+        if (IsFullScreen)
+        {
+            ExitFullScreen();
+        }
+        else
+        {
+            EnterFullScreen();
+        }
+
+        WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
     }
 
     private void EnterFullScreen()

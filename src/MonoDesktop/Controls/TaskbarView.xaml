@@ -54,6 +54,7 @@
                 Text="{x:Bind ViewModel.FullScreenMenuText, Mode=OneWay}"
                 Command="{x:Bind ViewModel.ToggleFullScreenCommand}"/>
             <MenuFlyoutSeparator/>
+            <MenuFlyoutItem Text="Приложения" Click="OnAppsClick"/>
             <MenuFlyoutItem Text="Файлы" Click="OnFilesClick"/>
             <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
             <MenuFlyoutItem Text="Настройки — скоро" IsEnabled="False"/>
@@ -61,8 +62,30 @@
         </Button.Flyout>
       </Button>
 
-      <!-- QuickLaunch: Mono Files -->
+      <!-- QuickLaunch: Приложения + Файлы -->
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+        <Button
+            Background="Transparent"
+            BorderThickness="0"
+            Padding="6"
+            AutomationProperties.Name="Приложения"
+            design:HoverScale.Factor="1.08"
+            Click="OnAppsClick">
+          <Border
+              Width="28" Height="28"
+              CornerRadius="{StaticResource MonoRadiusS}"
+              Background="{ThemeResource MonoSurface3Brush}"
+              BorderBrush="{ThemeResource MonoHairline1Brush}"
+              BorderThickness="1">
+            <TextBlock
+                Text="&#xE71D;"
+                FontFamily="Segoe MDL2 Assets"
+                FontSize="14"
+                Foreground="{ThemeResource MonoText1Brush}"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"/>
+          </Border>
+        </Button>
         <Button
             Background="Transparent"
             BorderThickness="0"
