@@ -244,6 +244,18 @@ public sealed class IconCache
         return file;
     }
 
+    /// <summary>Путь к закэшированной иконке по ключу, если файл существует.</summary>
+    public string? TryGetPath(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            return null;
+        }
+
+        var file = Path.Combine(_cacheDirectory, MonoHash.Sha256Hex(key) + ".png");
+        return File.Exists(file) ? file : null;
+    }
+
     /// <summary>Извлекает иконку из exe/lnk (SHGetFileInfo) как PNG-байты.</summary>
     public static byte[]? ExtractIconPngFromShell(string shellPath)
     {

@@ -1,0 +1,94 @@
+using Microsoft.UI.Xaml;
+using MonoDesktop.Core;
+using Microsoft.UI.Xaml.Media;
+
+namespace MonoDesktop.ViewModels;
+
+/// <summary>Кнопка окна/закрепления в полосе дока (пересоздаётся при каждом rebuild).</summary>
+public sealed class DockChipItem
+{
+    public DockChipItem(DockItem item)
+    {
+        WindowKey = item.WindowKey;
+        LaunchPath = item.LaunchPath;
+        Name = item.Name;
+        IsPinned = item.IsPinned;
+        IsRunning = item.IsRunning;
+        IsActive = item.IsActive;
+        WindowCount = item.WindowCount;
+
+        try
+        {
+            Icon = string.IsNullOrEmpty(item.IconPath) || !System.IO.File.Exists(item.IconPath)
+                ? null
+                : new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(item.IconPath));
+        }
+        catch
+        {
+            Icon = null;
+        }
+    }
+
+    /// <summary>hwnd окна; null — закрепление без запущенного окна.</summary>
+    public long? WindowKey { get; }
+
+    /// <summary>Путь запуска (exe/lnk) или exe-путь окна.</summary>
+    public string LaunchPath { get; }
+
+    public string Name { get; }
+
+    /// <summary>Первая буква имени для fallback-чипа без иконки.</summary>
+    public string Initial
+        => string.IsNullOrWhiteSpace(Name) ? "?" : Name.Trim()[..1].ToUpperInvariant();
+
+    public Microsoft.UI.Xaml.Media.ImageSource? Icon { get; }
+
+    public bool IsPinned { get; }
+
+    public bool IsRunning { get; }
+
+    public bool IsActive { get; }
+
+    public int WindowCount { get; }
+
+    /// <summary>Можно ли запустить (закрепление без окна).</summary>
+    public bool CanLaunch => WindowKey is null;
+
+    /// <summary>Есть живое окно — доступны оконные операции.</summary>
+    public bool HasWindow => WindowKey is not null;
+
+    /// <summary>Можно закрепить: живое незакреплённое окно.</summary>
+    public bool CanPin => HasWindow && !IsPinned;
+
+    /// <summary>Можно открепить.</summary>
+    public bool CanUnpin => IsPinned;
+
+    public Visibility IconVisibility
+        => Icon is null ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility FallbackVisibility
+        => Icon is null ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Индикатор запущенного окна (полоска снизу).</summary>
+    public Visibility RunningIndicatorVisibility
+        => IsRunning ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Индикатор активного окна — акцент вместо обычной полоски.</summary>
+    public Visibility ActiveIndicatorVisibility
+        => IsRunning && IsActive ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility InactiveIndicatorVisibility
+        => IsRunning && !IsActive ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility LaunchVisibility
+        => CanLaunch ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility PinVisibility
+        => CanPin ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility UnpinVisibility
+        => CanUnpin ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility WindowOpsVisibility
+        => HasWindow ? Visibility.Visible : Visibility.Collapsed;
+}

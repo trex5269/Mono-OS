@@ -7,17 +7,19 @@ using CommunityToolkit.Mvvm.Messaging;
 using MonoDesktop.Core;
 using MonoDesktop.Messages;
 using MonoDesktop.Models;
+using MonoDesktop.Platform;
 using MonoDesktop.Services;
 
 namespace MonoDesktop.ViewModels;
 
-/// <summary>ViewModel панели задач: часы, темы, старт-меню, полоса окон.</summary>
+/// <summary>ViewModel панели задач: часы, темы, меню, полоса дока (закрепления + окна).</summary>
 public partial class TaskbarViewModel : ObservableObject
 {
     private readonly ClockService _clock;
     private readonly ThemeService _themeService;
     private readonly WindowMonitorService _windowMonitor;
     private readonly WindowActionsService _windowActions;
+    private readonly DockService _dock;
 
     /// <summary>Подавляет применение темы при программной установке начального значения.</summary>
     private bool _suppressThemeApply;
@@ -26,12 +28,14 @@ public partial class TaskbarViewModel : ObservableObject
         ClockService clock,
         ThemeService themeService,
         WindowMonitorService windowMonitor,
-        WindowActionsService windowActions)
+        WindowActionsService windowActions,
+        DockService dock)
     {
         _clock = clock;
         _themeService = themeService;
         _windowMonitor = windowMonitor;
         _windowActions = windowActions;
+        _dock = dock;
 
         // Синхронизируем тумблер с ФАКТИЧЕСКОЙ темой (в т.ч. при живой смене
         // системной в режиме Default). Подавляем применение, чтобы не зациклить
@@ -56,27 +60,16 @@ public partial class TaskbarViewModel : ObservableObject
         _clock.Ticked += UpdateFromClock;
         UpdateFromClock(_clock.Now);
 
-        // Полоса окон: живой список + подсветка активного.
-        _windowMonitor.WindowsChanged += windows =>
-        {
-            var previous = Windows.ToDictionary(w => w.Hwnd, w => w);
-            Windows = new ObservableCollection<TaskbarWindowItem>(
-                windows.Select(w =>
-                {
-                    var item = new TaskbarWindowItem(w.Hwnd, w.Title, w.IconPath);
-                    if (previous.TryGetValue(w.Hwnd, out var old))
-                    {
-                        item.IsActive = old.IsActive;
-                    }
-
-                    return item;
-                }));
-            SyncActive(Windows, _windowMonitor.ForegroundKey);
-        };
-
-        _windowMonitor.ForegroundChanged += _ =>
-            SyncActive(Windows, _windowMonitor.ForegroundKey);
+        // Полоса дока: пересборка при изменении окон и фокуса.
+        _windowMonitor.WindowsChanged += _ => OnWindowsChanged();
+        _windowMonitor.ForegroundChanged += _ => OnForegroundChanged();
     }
+
+    private async void OnWindowsChanged()
+        => await RebuildStripAsync();
+
+    private async void OnForegroundChanged()
+        => await RebuildStripAsync();
 
     /// <summary>Текущее время «HH:mm».</summary>
     [ObservableProperty]
@@ -98,10 +91,14 @@ public partial class TaskbarViewModel : ObservableObject
     [ObservableProperty]
     public partial string FullScreenMenuText { get; set; } = "Выйти из полноэкранного режима";
 
-    /// <summary>Открытые окна для полосы в доке.</summary>
+    /// <summary>Элементы полосы дока (закреплённые + окна).</summary>
     [ObservableProperty]
-    public partial ObservableCollection<TaskbarWindowItem> Windows { get; set; }
+    public partial ObservableCollection<DockChipItem> Windows { get; set; }
         = new();
+
+    /// <summary>Статусная строка дока (ошибки запуска, закрепление).</summary>
+    [ObservableProperty]
+    public partial string StatusText { get; set; } = string.Empty;
 
     /// <summary>Синхронизирует положение тумблера с эффективной темой (без применения).</summary>
     public void Initialize()
@@ -113,6 +110,8 @@ public partial class TaskbarViewModel : ObservableObject
         IsDarkTheme = _themeService.IsDarkThemeEffective();
         ThemeCaption = IsDarkTheme ? "Dark" : "Light";
         _suppressThemeApply = false;
+
+        _ = RebuildStripAsync();
     }
 
     /// <summary>Переключить полноэкранный/оконный режим (решает окно, состояние вернётся сообщением).</summary>
@@ -120,13 +119,98 @@ public partial class TaskbarViewModel : ObservableObject
     private void ToggleFullScreen()
         => WeakReferenceMessenger.Default.Send(new ToggleFullScreenRequest());
 
-    /// <summary>Клик по кнопке окна: активное → свернуть; любое другое → на передний план.</summary>
+    /// <summary>
+    /// Клик по элементу дока: закрепление без окна → запуск;
+    /// живое окно → активное сворачивается, остальные на передний план.
+    /// </summary>
     [RelayCommand]
-    private void ActivateOrMinimize(TaskbarWindowItem? window)
+    private void ActivateOrMinimize(DockChipItem? chip)
     {
-        if (window is not null)
+        if (chip is null)
         {
-            _windowActions.FocusOrMinimize(window.Hwnd, _windowMonitor.ForegroundKey);
+            return;
+        }
+
+        if (chip.WindowKey is null)
+        {
+            _ = LaunchAsync(chip);
+            return;
+        }
+
+        _windowActions.FocusOrMinimize(chip.WindowKey.Value, _windowMonitor.ForegroundKey);
+    }
+
+    /// <summary>Запуск закреплённого/любого элемента.</summary>
+    public async System.Threading.Tasks.Task LaunchAsync(DockChipItem chip)
+    {
+        try
+        {
+            var ok = await AppLauncher.LaunchAsync("Shell", chip.LaunchPath);
+            StatusText = ok ? string.Empty : $"Не удалось запустить «{chip.Name}».";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка запуска: {ex.Message}";
+        }
+    }
+
+    /// <summary>Закрепить живое приложение.</summary>
+    public void PinRunning(DockChipItem chip)
+    {
+        try
+        {
+            _dock.Pin(chip.LaunchPath);
+            StatusText = $"Закреплено: {chip.Name}";
+            _ = RebuildStripAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    /// <summary>Открепить приложение.</summary>
+    public void Unpin(DockChipItem chip)
+    {
+        try
+        {
+            _dock.Unpin(chip.LaunchPath);
+            StatusText = $"Откреплено: {chip.Name}";
+            _ = RebuildStripAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    /// <summary>Закрыть окно.</summary>
+    [RelayCommand]
+    private void CloseWindow(DockChipItem? chip)
+    {
+        if (chip?.WindowKey is { } hwnd)
+        {
+            _windowActions.Close(hwnd);
+        }
+    }
+
+    /// <summary>Свернуть окно.</summary>
+    [RelayCommand]
+    private void MinimizeWindow(DockChipItem? chip)
+    {
+        if (chip?.WindowKey is { } hwnd)
+        {
+            _windowActions.Minimize(hwnd);
+        }
+    }
+
+    /// <summary>Развернуть окно.</summary>
+    [RelayCommand]
+    private void MaximizeWindow(DockChipItem? chip)
+    {
+        if (chip?.WindowKey is { } hwnd)
+        {
+            _windowActions.Maximize(hwnd);
         }
     }
 
@@ -138,45 +222,26 @@ public partial class TaskbarViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private void MinimizeWindow(TaskbarWindowItem? window)
-    {
-        if (window is not null)
-        {
-            _windowActions.Minimize(window.Hwnd);
-        }
-    }
-
-    [RelayCommand]
-    private void MaximizeWindow(TaskbarWindowItem? window)
-    {
-        if (window is not null)
-        {
-            _windowActions.Maximize(window.Hwnd);
-        }
-    }
-
-    [RelayCommand]
-    private void CloseWindow(TaskbarWindowItem? window)
-    {
-        if (window is not null)
-        {
-            _windowActions.Close(window.Hwnd);
-        }
-    }
-
-    /// <summary>Подсветка активного окна: только один чип за раз.</summary>
-    private void SyncActive(ObservableCollection<TaskbarWindowItem> items, long foregroundKey)
-    {
-        foreach (var item in items)
-        {
-            item.IsActive = item.Hwnd.ToInt64() == foregroundKey;
-        }
-    }
-
     private void UpdateFromClock(DateTime now)
     {
         CurrentTime = MonoTimeFormatter.ToShortTime(now);
         CurrentDate = MonoTimeFormatter.ToNumericDate(now);
+    }
+
+    /// <summary>Пересборка полосы из закреплений и живых окон.</summary>
+    private async System.Threading.Tasks.Task RebuildStripAsync()
+    {
+        try
+        {
+            var strip = await _dock.BuildStripAsync(
+                _windowMonitor.Windows, _windowMonitor.ForegroundKey);
+
+            Windows = new ObservableCollection<DockChipItem>(
+                strip.Select(item => new DockChipItem(item)));
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[Taskbar] strip rebuild failed: {ex.Message}");
+        }
     }
 }

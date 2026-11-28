@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
+using System.Linq;
 using MonoDesktop.Services;
 using MonoDesktop.ViewModels;
 
@@ -49,41 +50,97 @@ public sealed partial class TaskbarView : UserControl
         => WeakReferenceMessenger.Default
             .Send(new MonoDesktop.Messages.ShowDesktopMessage());
 
-    private void OnWindowButtonClick(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// Показ только применимых пунктов меню чипа (вместо Visibility-биндингов:
+    /// x:Bind в ContextFlyout MenuFlyout вызывал WMC9999-краш компилятора).
+    /// </summary>
+    private void OnChipMenuOpening(object sender, object e)
     {
-        if ((sender as FrameworkElement)?.DataContext is MonoDesktop.ViewModels.TaskbarWindowItem item)
+        if ((sender as FrameworkElement)?.ContextFlyout is not MenuFlyout menu
+            || (menu.Target as FrameworkElement)?.DataContext is not MonoDesktop.ViewModels.DockChipItem chip)
         {
-            ViewModel.ActivateOrMinimizeCommand.Execute(item);
+            return;
+        }
+
+        foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
+        {
+            item.Visibility = item.Text switch
+            {
+                "Открыть" => chip.WindowKey is null
+                    ? Visibility.Visible : Visibility.Collapsed,
+                "Закрепить" => chip.CanPin
+                    ? Visibility.Visible : Visibility.Collapsed,
+                "Открепить" => chip.CanUnpin
+                    ? Visibility.Visible : Visibility.Collapsed,
+                "Свернуть" or "Развернуть" or "Закрыть" => chip.HasWindow
+                    ? Visibility.Visible : Visibility.Collapsed,
+                _ => Visibility.Visible,
+            };
         }
     }
 
-    private static MonoDesktop.ViewModels.TaskbarWindowItem? WindowItemFromTag(object sender)
-        => (sender as FrameworkElement)?.Tag as MonoDesktop.ViewModels.TaskbarWindowItem;
+    private void OnWindowButtonClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is MonoDesktop.ViewModels.DockChipItem chip)
+        {
+            ViewModel.ActivateOrMinimizeCommand.Execute(chip);
+        }
+    }
+
+    private static MonoDesktop.ViewModels.DockChipItem? ChipFromDataContext(object sender)
+        => (sender as FrameworkElement)?.DataContext as MonoDesktop.ViewModels.DockChipItem;
+
+    private void OnWindowLaunchClick(object sender, RoutedEventArgs e)
+    {
+        var chip = ChipFromDataContext(sender);
+        if (chip is not null)
+        {
+            ViewModel.ActivateOrMinimizeCommand.Execute(chip);
+        }
+    }
+
+    private void OnWindowPinClick(object sender, RoutedEventArgs e)
+    {
+        var chip = ChipFromDataContext(sender);
+        if (chip is not null)
+        {
+            ViewModel.PinRunning(chip);
+        }
+    }
+
+    private void OnWindowUnpinClick(object sender, RoutedEventArgs e)
+    {
+        var chip = ChipFromDataContext(sender);
+        if (chip is not null)
+        {
+            ViewModel.Unpin(chip);
+        }
+    }
 
     private void OnWindowMinimizeClick(object sender, RoutedEventArgs e)
     {
-        var item = WindowItemFromTag(sender);
-        if (item is not null)
+        var chip = ChipFromDataContext(sender);
+        if (chip is not null)
         {
-            ViewModel.MinimizeWindowCommand.Execute(item);
+            ViewModel.MinimizeWindowCommand.Execute(chip);
         }
     }
 
     private void OnWindowMaximizeClick(object sender, RoutedEventArgs e)
     {
-        var item = WindowItemFromTag(sender);
-        if (item is not null)
+        var chip = ChipFromDataContext(sender);
+        if (chip is not null)
         {
-            ViewModel.MaximizeWindowCommand.Execute(item);
+            ViewModel.MaximizeWindowCommand.Execute(chip);
         }
     }
 
     private void OnWindowCloseClick(object sender, RoutedEventArgs e)
     {
-        var item = WindowItemFromTag(sender);
-        if (item is not null)
+        var chip = ChipFromDataContext(sender);
+        if (chip is not null)
         {
-            ViewModel.CloseWindowCommand.Execute(item);
+            ViewModel.CloseWindowCommand.Execute(chip);
         }
     }
 }

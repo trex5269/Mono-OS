@@ -67,6 +67,7 @@ public partial class App : Application
         services.AddSingleton<FileOperationsService>();
         services.AddSingleton<WindowMonitorService>();
         services.AddSingleton<WindowActionsService>();
+        services.AddSingleton<DockService>();
 
         services.AddSingleton<AppLibraryService>();
         services.AddSingleton<AppLibraryViewModel>();
