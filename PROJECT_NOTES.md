@@ -125,8 +125,17 @@ MonoOS/
 
 ## 📊 Текущее состояние
 
-- **Статус:** Stage 8 «Mono Stability & Recovery» — 8.4 и 8.2 завершены
-- **Коммиты:** … → `d3820c4` 8.4.5 → `355d305` 8.4.6 → `697ad8e` 8.2.1 → `5ad0bb6` 8.2.2 → `29322f0` 8.2.3 → 8.2.4
+- **Статус:** Stage 8 «Mono Stability & Recovery» — 8.4, 8.2 и 8.3 завершены
+- **Коммиты:** … → `29322f0` 8.2.3 → `d4f9c80` 8.2.4 → `9c75243` 8.3.1 → `3113e31` 8.3.2 → `afcfaa1` 8.3.3 → `3c4a62d` 8.3.4 → 8.3.5
+
+### 🚑 Восстановление после аварий: heartbeat и Safe Mode (Stage 8.3) — завершён
+- **8.3.1 Хранилища** (`9c75243`): `Core/HeartbeatStore` — `HeartbeatDto` (OwnerId/Pid/ExePath/StartedUtc/LastSeenUtc/CleanExit), статусы FirstRun/CleanExit/PossiblyUnclean/AnotherInstanceAlive/Unreadable; **единственный владелец** (OwnerId): `TryUpdateLastSeen`/`TryMarkCleanExit` срабатывают только у владельца — второй экземпляр не может ни обновить, ни «оклеветать» чужой процесс; `RecoveryStateStore` — streak аварий + `SafeModeThreshold=3` + сброс при чистом выходе; `Platform/ProcessIdentityInterop` — **защита от PID-reuse**: PID + полный путь к exe + время старта (допуск 2 с). Тесты сериализованы (`AssemblyInfo.cs`) из-за глобального журнала healings
+- **8.3.2 Crash-отчёты** (`3113e31`): `Core/CrashReportStore` — `logs/crash-yyyyMMdd-HHmmss-fff.log` (вид/сообщение/стек/версия/PID/ОС); произвольный IO никогда не бросает; хранятся **последние 10**; ротация удаляет ТОЛЬКО файлы строгого формата `crash-\d{8}-\d{6}-\d{3}(-\d+)?\.log` — посторонние файлы не трогаются (подтверждено тестом, включая NTFS-нюанс регистронезависимости)
+- **8.3.3 Сервис и обработчики** (`afcfaa1`): `Core/StartupDecision` (чистая логика: диалог только при реальной аварии, порог → Safe Mode, `--safe-mode`, битый heartbeat = не авария); `Services/RecoveryService` — единственный владелец heartbeat, тик **15 с через Task.Run** (UI не блокируется), при живом втором экземпляре владение не берётся и чужой файл не пишется, clean exit только владельцем + сброс streak; `App` — `AppDomain.UnhandledException` + `TaskScheduler.UnobservedTaskException` → crash-отчёт без повторного падения (`SetObserved`); **исправлен дефект**: метаданные процессов читаются `ReadPrimaryOnly` (БЕЗ `.bak`) — устаревший резерв «воскрешал» ложные аварии (наблюдались streak 3–4 на чистом старте); пользовательские хранилища по-прежнему восстанавливаются из `.bak`
+- **8.3.4 Диалоги и Safe Mode UI** (`3c4a62d`): диалог «Mono завершился некорректно» → «Восстановить сессию» / «Начать заново»; диалог после 3 аварий → «Безопасный режим» / «Обычный запуск»; `--safe-mode` — тихий запуск без диалогов; чип **SAFE** в доке (+ событие `SafeModeChanged`, гаснет при обычном запуске); показ только после `Loaded` через `DispatcherQueue.TryEnqueue`, однократно, любой сбой показа → деградация «начать заново» + crash-отчёт; **критический фикс**: `SessionStateService.SuppressWrites` включается ДО первой навигации — исходный `session.json` остаётся байт-в-байт до решения пользователя (подтверждено md5 в рантайме); «Начать заново»/Safe Mode не изменяют `session.json`, `settings.json`, `pinned.json` (побайтовые тесты)
+- **8.3.5 Финал:** сквозной сценарий 0→1→2→3 (порог Safe Mode)→штатный выход=0 + `cleanExit=true`; сессия не тронута во время диалогов; PROJECT_NOTES
+- **Тесты: 245/245** (+57 за 8.3: heartbeat 23, crash-отчёты 13, recovery-сервис 17, read-only гарантии 2, DI-стабы)
+- **Требует ручной проверки владельца:** внешний вид диалогов и чипа SAFE; реальное выключение/перезагрузка Windows (SystemEvents-канал не воспроизводится автоматикой) — пункт 8.7
 
 ### 💾 Сохранение и восстановление сессии (Stage 8.2) — завершён
 - **8.2.1 `Core/SessionStateStore`** (`697ad8e`): `SessionStateDto` (LastPage/FilesPath/IsFullScreen/SavedUtc) в конверте v1 поверх готового `VersionedFile`; `ResolveRestoredState` — чистая валидация: восстанавливаются только Desktop и Files (**Настройки → Desktop**, решение владельца), недоступная папка → `null` → стартовая из настроек, `::{Drives}` сохраняется, параметр `wasUncleanShutdown` — задел под 8.3 (диалог/safe-mode) без изменения формата. Тема НЕ дублируется (ThemeService/реестр)
@@ -216,4 +225,4 @@ MonoOS/
 
 ---
 
-*Документ обновлён: 28.11.2026*
+*Документ обновлён: 29.11.2026*
