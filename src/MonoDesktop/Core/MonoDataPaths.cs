@@ -1,0 +1,56 @@
+using System;
+using System.IO;
+
+namespace MonoDesktop.Core;
+
+/// <summary>
+/// ЕДИНСТВЕННАЯ точка знаний о путях данных Mono OS (Stage 8.4).
+/// Все хранилища (%LocalAppData%\MonoOS\…) берут пути только отсюда;
+/// отдельные Path.Combine с «MonoOS» вне этого класса запрещены.
+/// <see cref="Default"/> — продакшен; конструктор с корнем — для тестов.
+/// </summary>
+public sealed record MonoDataPaths
+{
+    /// <summary>Корень данных Mono OS: %LocalAppData%\MonoOS.</summary>
+    public string Root { get; }
+
+    /// <summary>Продакшен-пути (реальный профиль пользователя).</summary>
+    public static MonoDataPaths Default { get; } = new(DefaultRoot());
+
+    public MonoDataPaths(string root)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        Root = root;
+    }
+
+    /// <summary>Хранилище настроек (MonoSettingsService → SettingsStore).</summary>
+    public string SettingsFile => Path.Combine(Root, "settings.json");
+
+    /// <summary>Хранилище закреплений дока (DockService → PinnedAppsStore).</summary>
+    public string PinnedFile => Path.Combine(Root, "pinned.json");
+
+    /// <summary>Кэш каталога приложений (AppLibraryService → AppCatalogCache).</summary>
+    public string AppCatalogFile => Path.Combine(Root, "appcatalog.json");
+
+    /// <summary>Кэш иконок приложений/окон (Platform/IconCache, PNG-файлы).</summary>
+    public string IconsDirectory => Path.Combine(Root, "icons");
+
+    /// <summary>Каталог логов и отчётов о падениях (Stage 8.3/8.6).</summary>
+    public string LogsDirectory => Path.Combine(Root, "logs");
+
+    /// <summary>Каталог ручных резервных копий (Stage 8.5).</summary>
+    public string BackupsDirectory => Path.Combine(Root, "backups");
+
+    /// <summary>
+    /// Легаси-лог диагностики Stage 6.2 (%TEMP%\mono_crash.log).
+    /// Путь сохранён прежним, чтобы существующий лог продолжал работать;
+    /// постоянное место будет назначено при переезде логов (Stage 8.6).
+    /// </summary>
+    public string LegacyCrashLog => Path.Combine(Path.GetTempPath(), "mono_crash.log");
+
+    /// <summary>Корень по умолчанию: %LocalAppData%\MonoOS.</summary>
+    public static string DefaultRoot()
+        => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "MonoOS");
+}

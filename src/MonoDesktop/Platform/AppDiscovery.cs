@@ -190,9 +190,8 @@ public sealed class IconCache
 
     public IconCache()
     {
-        _cacheDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "MonoOS", "icons");
+        // Единая точка путей данных Mono (Stage 8.4).
+        _cacheDirectory = MonoDataPaths.Default.IconsDirectory;
         Directory.CreateDirectory(_cacheDirectory);
     }
 

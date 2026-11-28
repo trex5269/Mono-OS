@@ -40,8 +40,6 @@ public sealed class AppEntry
 /// </summary>
 public sealed class AppLibraryService
 {
-    private static readonly string CatalogPathFragment = Path.Combine("MonoOS", "appcatalog.json");
-
     private readonly IconCache _iconCache = new();
     private List<AppEntry> _catalog = new();
 
@@ -110,7 +108,5 @@ public sealed class AppLibraryService
         => AppLauncher.LaunchAsync(entry.Kind, entry.Id);
 
     private static string GetCachePath()
-        => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            CatalogPathFragment);
+        => MonoDataPaths.Default.AppCatalogFile;
 }

@@ -14,9 +14,8 @@ namespace MonoDesktop.Services;
 /// </summary>
 public sealed class MonoSettingsService : ObservableObject
 {
-    private static readonly string StorePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "MonoOS", "settings.json");
+    // Единая точка путей данных Mono (Stage 8.4) — не конструируем пути вручную.
+    private static readonly string StorePath = MonoDataPaths.Default.SettingsFile;
 
     private readonly ThemeService _themeService;
 

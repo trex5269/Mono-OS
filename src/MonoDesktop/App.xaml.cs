@@ -32,7 +32,7 @@ public partial class App : Application
     /// <summary>Временная диагностика падений лаунчера (Stage 6.2): файл-лог в %TEMP%.</summary>
     private void AttachDiagnostics()
     {
-        var logPath = Path.Combine(Path.GetTempPath(), "mono_crash.log");
+        var logPath = Core.MonoDataPaths.Default.LegacyCrashLog;
         var log = (string line) =>
         {
             try
