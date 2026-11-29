@@ -8,7 +8,7 @@ using MonoDesktop.Services;
 namespace MonoDesktop.Services;
 
 /// <summary>
-/// Настройки Mono: стартовая папка Mono Files.
+/// Настройки Mono: стартовая папка Mono Files, автоскрытие Dock.
 /// Тема — через ThemeService (реестр, отдельный механизм).
 /// Хранение — %LocalAppData%\MonoOS\settings.json (Core/SettingsStore).
 /// </summary>
@@ -22,6 +22,8 @@ public sealed class MonoSettingsService : ObservableObject
     private string _filesStartFolder =
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
+    private bool _dockAutoHide = true;
+
     public MonoSettingsService(ThemeService themeService)
     {
         _themeService = themeService;
@@ -32,6 +34,26 @@ public sealed class MonoSettingsService : ObservableObject
 
     /// <summary>Установить режим темы (ThemeService сам сохраняет в реестр).</summary>
     public void SetThemeMode(Theme mode) => _themeService.SetTheme(mode);
+
+    /// <summary>
+    /// Dock скрывается при работе с приложением и появляется у нижней кромки
+    /// (Stage 11.3). false — панель видна всегда. Настройка сохраняется сразу.
+    /// </summary>
+    public bool DockAutoHide
+    {
+        get => _dockAutoHide;
+        set
+        {
+            if (_dockAutoHide == value)
+            {
+                return;
+            }
+
+            _dockAutoHide = value;
+            OnPropertyChanged(nameof(DockAutoHide));
+            Save();
+        }
+    }
 
     /// <summary>Стартовая папка Mono Files.</summary>
     public string FilesStartFolder
@@ -62,8 +84,12 @@ public sealed class MonoSettingsService : ObservableObject
         {
             _filesStartFolder = dto.FilesStartFolder;
         }
+
+        // Поле читается с дефолтом true для файлов прежних версий Mono,
+        // где его ещё не было (обратная совместимость без миграции).
+        _dockAutoHide = dto.DockAutoHide;
     }
 
     private void Save()
-        => SettingsStore.Save(StorePath, new SettingsDto(_filesStartFolder));
+        => SettingsStore.Save(StorePath, new SettingsDto(_filesStartFolder, _dockAutoHide));
 }

@@ -29,6 +29,7 @@ public partial class SettingsViewModel : ObservableObject
 
         SystemInfoText = $"{systemInfo.WindowsVersion} · {systemInfo.Architecture} · Mono OS {systemInfo.AppVersion}";
         FilesStartFolder = settings.FilesStartFolder;
+        DockAutoHide = settings.DockAutoHide;
     }
 
     // Тема: три радио
@@ -45,6 +46,13 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _filesStartFolder = string.Empty;
 
+    /// <summary>
+    /// Dock скрывается при работе с приложением и появляется у нижней кромки
+    /// (Stage 11.3). Двусторонне связан с переключателем на странице настроек.
+    /// </summary>
+    [ObservableProperty]
+    private bool _dockAutoHide = true;
+
     /// <summary>Системная информация.</summary>
     public string SystemInfoText { get; }
 
@@ -58,12 +66,19 @@ public partial class SettingsViewModel : ObservableObject
         IsLightMode = _themeService.CurrentTheme == Theme.Light;
         IsDarkMode = _themeService.CurrentTheme == Theme.Dark;
         FilesStartFolder = _settings.FilesStartFolder;
+        DockAutoHide = _settings.DockAutoHide;
 
         // Уведомление о самовосстановлении файлов данных (Stage 8.4.4).
         if (_recovery.HasNotices)
         {
             StatusText = _recovery.GetNoticeLine();
         }
+    }
+
+    partial void OnDockAutoHideChanged(bool value)
+    {
+        // Сохраняется сразу: настройка вступает в силу без «Применить».
+        _settings.DockAutoHide = value;
     }
 
     partial void OnIsSystemModeChanged(bool value)

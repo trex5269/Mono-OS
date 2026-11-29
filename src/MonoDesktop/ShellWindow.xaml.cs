@@ -174,6 +174,12 @@ public sealed partial class ShellWindow : Window
             this, (recipient, _) => ((ShellWindow)recipient).MinimizeWindow());
         WeakReferenceMessenger.Default.Register<WindowToggleMaximizeRequest>(
             this, (recipient, _) => ((ShellWindow)recipient).ToggleMaximizeWindow());
+
+        // «Свернуть» в шапке приложения (Stage 11.2): сворачивается ПРИЛОЖЕНИЕ,
+        // а не окно оболочки. Раньше запрос уходил в Win32-минимизацию ShellWindow,
+        // из-за чего исчезала вся Mono.
+        WeakReferenceMessenger.Default.Register<MinimizeMonoAppMessage>(
+            this, (recipient, message) => ((ShellWindow)recipient).MinimizeMonoApp(message.AppId));
         WeakReferenceMessenger.Default.Register<CloseMonoAppMessage>(
             this, (recipient, message) => ((ShellWindow)recipient).CloseMonoApp(message.AppId));
 
@@ -206,8 +212,13 @@ public sealed partial class ShellWindow : Window
         // подсказки не создаёт.
         RootGrid.KeyDown += OnRootGridKeyDown;
 
+        InitializeDockAutoHide();
+
         Closed += (_, _) =>
         {
+            _dockHideTimer?.Stop();
+            _dockHideTimer = null;
+
             // Незаписанная правка заметок: Unloaded страницы при закрытии окна
             // может не вызваться, поэтому дописываем явно (данные не теряются).
             try
@@ -239,6 +250,222 @@ public sealed partial class ShellWindow : Window
     private bool IsFullScreen
         => AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
 
+    // ================== Dock: автоскрытие (Stage 11.3) ==================
+
+    private readonly Core.DockVisibilityState _dockState = new();
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _dockHideTimer;
+    private bool _dockVisible = true;
+    private bool _dockApplied;
+    private double _taskbarHeight;
+
+    /// <summary>
+    /// Подписка на события Dock: настройка, состояние приложения, курсор.
+    ///
+    /// Dock — оверлей поверх рабочей области. На рабочем столе он закреплён
+    /// внизу и резервирует место (как панель задач Windows). При открытой
+    /// странице (приложение, Файлы, Настройки) он прячется вниз и появляется
+    /// при наведении на нижнюю кромку — рабочая область получает всю высоту.
+    /// </summary>
+    private void InitializeDockAutoHide()
+    {
+        var settings = App.Services.GetRequiredService<MonoSettingsService>();
+        _dockState.AutoHide = settings.DockAutoHide;
+
+        // Смена настройки в Настройках/панели — сразу применяется к Dock.
+        settings.PropertyChanged += OnSettingsPropertyChanged;
+
+        // Открытие/закрытие/сворачивание приложения меняет режим Dock.
+        MonoAppSession.Changed += OnAppSessionChangedForDock;
+
+        // Таймер антимигания: решение принимает DockVisibilityState.
+        _dockHideTimer = DispatcherQueue.CreateTimer();
+        _dockHideTimer.Interval = TimeSpan.FromMilliseconds(100);
+        _dockHideTimer.IsRepeating = true;
+        _dockHideTimer.Tick += (_, _) => OnDockTick();
+
+        _dockState.Changed += (_, _) => ApplyDockVisibility(animate: true);
+
+        // Причина может смениться без смены видимости (Desktop → Hover):
+        // событие Changed тогда не придёт, а резервирование места под Dock
+        // уже другое. Раскладку пересчитываем после каждого изменения.
+        _dockState.ReasonChanged += (_, _) => ApplyDockLayout();
+
+        Taskbar.SizeChanged += OnTaskbarSizeChanged;
+        Taskbar.Loaded += (_, _) => OnTaskbarSizeChanged(Taskbar, null);
+
+        UpdateDockAppOpen();
+        ApplyDockVisibility(animate: false);
+        _dockHideTimer.Start();
+    }
+
+    /// <summary>
+    /// Тик Dock: опрос реальной позиции курсора + решение о скрытии.
+    ///
+    /// Опрос, а не PointerMoved: над WebView2 (отдельное HWND) события
+    /// указателя в XAML не приходят, из-за чего Dock не выезжал бы на
+    /// страницах браузера. GetCursorPos одинаково работает над любой
+    /// страницей и не зависит от того, кто перехватил указатель.
+    /// </summary>
+    private void OnDockTick()
+    {
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        var position = Platform.WindowInterop.TryGetCursorPositionInWindow(hwnd);
+
+        if (position is { } point)
+        {
+            var height = RootGrid.ActualHeight;
+            _dockState.PointerAtEdge = Core.DockHitTesting.IsInRevealBand(
+                point.Y, height, _taskbarHeight, _dockVisible);
+        }
+        else
+        {
+            // Курсор вне окна — Dock не нужен, но исчезает он только по
+            // правилам задержки (без резких рывков при переключении окон).
+            _dockState.PointerAtEdge = false;
+        }
+
+        _dockState.Tick(DateTime.UtcNow);
+    }
+
+    private void OnSettingsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MonoSettingsService.DockAutoHide))
+        {
+            _dockState.AutoHide = App.Services.GetRequiredService<MonoSettingsService>().DockAutoHide;
+        }
+    }
+
+    private void OnAppSessionChangedForDock(object? sender, EventArgs e)
+    {
+        UpdateDockAppOpen();
+        _dockState.Refresh();
+    }
+
+    /// <summary>
+    /// «Открыта поверхность приложения»: любая страница, кроме рабочего стола.
+    /// Файлы и Настройки тоже занимают рабочую область — Dock им не обязан
+    /// висеть постоянно (но остаётся доступен у кромки).
+    /// </summary>
+    private void UpdateDockAppOpen()
+    {
+        var page = ContentFrame.CurrentSourcePageType;
+        _dockState.AppOpen = page is not null && page != typeof(DesktopPage);
+    }
+
+    private void OnTaskbarSizeChanged(object sender, SizeChangedEventArgs? e)
+    {
+        var height = Taskbar.ActualHeight;
+        if (height <= 0 || Math.Abs(height - _taskbarHeight) < 0.5)
+        {
+            return;
+        }
+
+        _taskbarHeight = height;
+
+        // Скрытый Dock после изменения размера/DPI должен остаться скрытым
+        // ровно на своей новой высоте, а не «подглядывать» из-за края.
+        if (!_dockVisible)
+        {
+            TaskbarTranslate.Y = _taskbarHeight + 2;
+        }
+
+        ApplyDockLayout();
+    }
+
+    /// <summary>
+    /// Показ/скрытие Dock: анимация сдвига вниз и синхронный отступ рабочей
+    /// области. Никаких Visibility-переключений — панель остаётся в дереве,
+    /// поэтому hover и фокус не ломаются.
+    /// </summary>
+    private void ApplyDockVisibility(bool animate)
+    {
+        var visible = _dockState.Visibility;
+        var target = visible ? 0 : _taskbarHeight + 2;
+
+        // Анимацию запускаем только при смене видимости, но отступ рабочей
+        // области пересчитываем ВСЕГДА: причина может измениться без смены
+        // видимости (Dock виден и на столе, и при наведении — но место под
+        // него резервируется только на столе). Ранний выход здесь оставлял
+        // странице отступ Dock при открытии приложения.
+        if (!_dockApplied || _dockVisible != visible)
+        {
+            _dockApplied = true;
+            _dockVisible = visible;
+
+            var duration = Design.Motion.AnimationsEnabled && animate
+                ? TimeSpan.FromMilliseconds(
+                    visible ? Design.Motion.Durations.Normal : Design.Motion.Durations.Fast)
+                : TimeSpan.Zero;
+
+            if (duration == TimeSpan.Zero)
+            {
+                TaskbarTranslate.Y = target;
+            }
+            else
+            {
+                var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+                var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+                {
+                    To = target,
+                    Duration = new Microsoft.UI.Xaml.Duration(duration),
+                    EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase
+                    {
+                        EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut,
+                    },
+                };
+
+                Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, TaskbarTranslate);
+                Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(
+                    animation, "Y");
+                storyboard.Children.Add(animation);
+                storyboard.Begin();
+            }
+        }
+
+        ApplyDockLayout();
+    }
+
+    /// <summary>
+    /// Отступ рабочей области: Dock резервирует высоту только когда он
+    /// закреплён (рабочий стол или настройка «всегда виден»). В режиме
+    /// показа поверх приложения страница занимает всё окно.
+    /// </summary>
+    private void ApplyDockLayout()
+    {
+        var reserve = _dockState.ReservesLayoutSpace && _dockState.Visibility;
+        var margin = reserve ? _taskbarHeight : 0;
+
+        if (Math.Abs(ContentFrame.Margin.Bottom - margin) > 0.5)
+        {
+            ContentFrame.Margin = new Thickness(0, 0, 0, margin);
+        }
+    }
+
+    private void OnTaskbarPointerEntered(object sender, PointerRoutedEventArgs e)
+        => _dockState.PointerAtEdge = true;
+
+    private void OnTaskbarPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        // Уход с панели: не прячем мгновенно — решает задержка в тике,
+        // иначе панель мигала бы при движении к её же кнопкам.
+        _dockState.PointerAtEdge = false;
+    }
+
+    /// <summary>
+    /// Оверлеи (лаунчер, свитчер, быстрые настройки) требуют Dock: их панели
+    /// позиционируются над ним, а лаунчер открывается именно с панели.
+    ///
+    /// Состояние берётся из намерения, а не из Visibility: при анимации
+    /// закрытия Visibility остаётся Visible до её завершения, и Dock не
+    /// должен «залипнуть» показанным после закрытия панели.
+    /// </summary>
+    private void UpdateDockOverlay()
+        => _dockState.OverlayOpen = _appLibraryOpen || _switcherOpen || _quickSettingsOpen;
+
+    private bool _appLibraryOpen;
+    private bool _switcherOpen;
+    private bool _quickSettingsOpen;
+
     // ================== Сессия (Stage 8.2) ==================
 
     /// <summary>Каждая навигация Frame обновляет кэш сессии (все точки одним хуком).</summary>
@@ -253,6 +480,11 @@ public sealed partial class ShellWindow : Window
         // Сессия встроенных приложений (Stage 10.1): док и свитчер видят,
         // какое приложение открыто, а какое — активно.
         UpdateAppSessionFromPage(page);
+
+        // Dock (Stage 11.3): на рабочем столе он закреплён, на странице
+        // приложения — прячется и появляется у нижней кромки.
+        UpdateDockAppOpen();
+        _dockState.Refresh();
     }
 
     /// <summary>Сопоставление страницы и Id приложения Mono (null — не приложение).</summary>
@@ -278,8 +510,10 @@ public sealed partial class ShellWindow : Window
 
     /// <summary>
     /// Обновляет сессию приложений по текущей странице. Возврат на рабочий
-    /// стол (DesktopPage) означает «все приложения закрыты»; Файлы/Настройки —
-    /// активного приложения нет, но открытые приложения остаются в доке.
+    /// стол (DesktopPage) НЕ закрывает приложения: они остаются открытыми в
+    /// Dock (Stage 11.2), как задачи в панели задач Windows. Закрытие — только
+    /// явное, кнопкой «Закрыть». Файлы/Настройки — активного приложения нет,
+    /// открытые приложения остаются в доке.
     /// </summary>
     private void UpdateAppSessionFromPage(Type? page)
     {
@@ -289,12 +523,9 @@ public sealed partial class ShellWindow : Window
         {
             MonoAppSession.Activate(appId);
         }
-        else if (page == typeof(DesktopPage))
-        {
-            MonoAppSession.CloseAll();
-        }
         else
         {
+            // Рабочий стол, Файлы, Настройки: активного приложения нет.
             MonoAppSession.Activate(null);
         }
     }
@@ -484,6 +715,7 @@ public sealed partial class ShellWindow : Window
             if (QuickSettingsOverlay.Visibility == Visibility.Visible)
             {
                 Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
+                UpdateDockOverlay();
                 e.Handled = true;
                 return;
             }
@@ -518,6 +750,8 @@ public sealed partial class ShellWindow : Window
         Design.Motion.AnimateOverlay(AppLibraryOverlay, show: true);
         _ = AppLibraryViewModel.LoadAsync();
         _ = AppSearchBox.Focus(FocusState.Programmatic);
+        _appLibraryOpen = true;
+        UpdateDockOverlay();
     }
 
     private void HideAppLibrary()
@@ -525,6 +759,8 @@ public sealed partial class ShellWindow : Window
         Design.Motion.AnimateOverlay(AppLibraryOverlay, show: false);
         AppLibraryViewModel.SearchText = string.Empty;
         AppSearchBox.Text = string.Empty;
+        _appLibraryOpen = false;
+        UpdateDockOverlay();
     }
 
     // ================== Быстрые настройки (Stage 9.5) ==================
@@ -535,16 +771,24 @@ public sealed partial class ShellWindow : Window
         if (QuickSettingsOverlay.Visibility == Visibility.Visible)
         {
             Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
+            _quickSettingsOpen = false;
+            UpdateDockOverlay();
             return;
         }
 
         // Свежие реальные значения при каждом открытии.
         QuickSettingsViewModel.Refresh();
         Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: true);
+        _quickSettingsOpen = true;
+        UpdateDockOverlay();
     }
 
     private void OnQuickSettingsBackdropTapped(object sender, TappedRoutedEventArgs e)
-        => Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
+    {
+        Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
+        _quickSettingsOpen = false;
+        UpdateDockOverlay();
+    }
 
     private void OnQuickSettingsPanelTapped(object sender, TappedRoutedEventArgs e)
         => e.Handled = true;
@@ -689,17 +933,63 @@ public sealed partial class ShellWindow : Window
 
     // ================== Управление окном (Stage 10.1) ==================
 
+    /// <summary>
+    /// Свернуть встроенное приложение (Stage 11.2). Приложение — страница внутри
+    /// оболочки, поэтому «свернуть» означает: убрать страницу с экрана, сохранив
+    /// её открытой в Dock. Окно ShellWindow остаётся на экране и работает.
+    /// </summary>
+    private void MinimizeMonoApp(string appId)
+    {
+        if (string.IsNullOrWhiteSpace(appId))
+        {
+            return;
+        }
+
+        // Сворачиваем только то приложение, которое сейчас на экране: фоновое
+        // приложение уже «в доке», и уводить пользователя с его страницы нельзя.
+        var page = ResolveMonoAppPage(appId);
+        if (page is not null && ContentFrame.CurrentSourcePageType == page)
+        {
+            // Убираем страницу с экрана; Unloaded освободит визуальные ресурсы,
+            // но данные приложения (вкладки, заметки, выражение) сохранятся.
+            GoToDesktop();
+        }
+
+        MonoAppSession.Minimize(appId);
+    }
+
     /// <summary>Закрыть встроенное приложение: страница освобождает ресурсы, возврат на стол.</summary>
     private void CloseMonoApp(string appId)
     {
-        if (!string.IsNullOrWhiteSpace(appId))
+        if (string.IsNullOrWhiteSpace(appId))
         {
-            MonoAppSession.Close(appId);
+            return;
         }
+
+        // Браузер: закрытые вкладки не должны грузить сеть при следующем
+        // открытии. Сброс делается здесь, а не в Unloaded страницы, потому что
+        // Unloaded теперь вызывается и при СВОРАЧИВАНИИ (страница уходит в док),
+        // и вкладки обязаны пережить сворачивание.
+        if (string.Equals(appId, MonoAppCatalog.BrowserId, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                App.Services.GetRequiredService<BrowserViewModel>().ResetForClose();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Browser] reset failed: {ex.Message}");
+            }
+        }
+
+        MonoAppSession.Close(appId);
 
         // Возврат на рабочий стол: страница выгружается, Unloaded освобождает ресурсы
         // (браузер закрывает WebView2, Notes дописывает текст).
-        GoToDesktop();
+        if (ContentFrame.CurrentSourcePageType == ResolveMonoAppPage(appId))
+        {
+            GoToDesktop();
+        }
     }
 
     /// <summary>
@@ -793,10 +1083,16 @@ public sealed partial class ShellWindow : Window
         Design.Motion.AnimateOverlay(SwitcherOverlay, show: true);
         SwitcherGrid.SelectedIndex = IndexOfForeground();
         _ = SwitcherGrid.Focus(FocusState.Programmatic);
+        _switcherOpen = true;
+        UpdateDockOverlay();
     }
 
     private void HideSwitcher()
-        => Design.Motion.AnimateOverlay(SwitcherOverlay, show: false);
+    {
+        Design.Motion.AnimateOverlay(SwitcherOverlay, show: false);
+        _switcherOpen = false;
+        UpdateDockOverlay();
+    }
 
     private void OnSwitcherBackdropTapped(object sender, TappedRoutedEventArgs e)
         => HideSwitcher();

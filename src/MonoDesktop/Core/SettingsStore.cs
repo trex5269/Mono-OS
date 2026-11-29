@@ -5,7 +5,13 @@ using System.Text.Json;
 namespace MonoDesktop.Core;
 
 /// <summary>DTO настроек Mono (JSON-конверт, Stage 8.4: {"v":1,"data":{…}}).</summary>
-public sealed record SettingsDto(string FilesStartFolder);
+/// <param name="FilesStartFolder">Стартовая папка Mono Files.</param>
+/// <param name="DockAutoHide">
+/// Dock скрывается при работе с приложением (Stage 11.3). Параметр имеет
+/// значение по умолчанию: файлы, записанные прежними версиями Mono, читаются
+/// без миграции и получают автоскрытие включённым.
+/// </param>
+public sealed record SettingsDto(string FilesStartFolder, bool DockAutoHide = true);
 
 /// <summary>
 /// JSON-хранилище настроек Mono (%LocalAppData%\MonoOS\settings.json).

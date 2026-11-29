@@ -9,19 +9,18 @@
     xmlns:vm="using:MonoDesktop.MonoFiles.ViewModels">
 
   <Grid x:Name="RootGrid">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*"/>
-      <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
+    <!-- Одна ячейка: рабочая область занимает всё окно, а Dock — нижний
+         оверлей (Stage 11.3). Раньше Dock стоял во второй строке Grid и
+         всегда отнимал высоту у приложений, даже когда не был нужен. -->
 
     <!-- Обои Aura: фон всего окна и приёмник мягких теней -->
-    <controls:WallpaperView x:Name="Wallpaper" Grid.Row="0" Grid.RowSpan="2"/>
+    <controls:WallpaperView x:Name="Wallpaper"/>
 
     <!-- Рабочая область (страницы навигации).
          CacheSize=0: страницы НЕ кэшируются. Кэш держал закрытые экземпляры
          живыми — браузер с WebView2 продолжал занимать память и сеть после
          «закрытия» приложения. Каждое открытие создаёт свежую страницу. -->
-    <Frame x:Name="ContentFrame" Grid.Row="0" CacheSize="0">
+    <Frame x:Name="ContentFrame" CacheSize="0">
       <Frame.ContentTransitions>
         <TransitionCollection>
           <NavigationThemeTransition>
@@ -33,11 +32,25 @@
       </Frame.ContentTransitions>
     </Frame>
 
+    <!-- Панель задач (Dock): нижний оверлей. Видимостью и выездом управляет
+         оболочка (Stage 11.3): на рабочем столе виден всегда, при работе с
+         приложением скрывается и появляется при наведении на нижнюю кромку.
+         Положение курсора опрашивается через Win32 (GetCursorPos): над
+         WebView2 XAML-события указателя не приходят, поэтому отдельный
+         элемент-перехватчик не годится — он съедал бы клики у страницы. -->
+    <controls:TaskbarView
+        x:Name="Taskbar"
+        VerticalAlignment="Bottom"
+        PointerEntered="OnTaskbarPointerEntered"
+        PointerExited="OnTaskbarPointerExited">
+      <controls:TaskbarView.RenderTransform>
+        <TranslateTransform x:Name="TaskbarTranslate"/>
+      </controls:TaskbarView.RenderTransform>
+    </controls:TaskbarView>
+
     <!-- Переключатель окон (Alt+Tab в стиле Mono) -->
     <Grid
         x:Name="SwitcherOverlay"
-        Grid.Row="0"
-        Grid.RowSpan="2"
         Visibility="Collapsed"
         Background="#88000000"
         Tapped="OnSwitcherBackdropTapped"
@@ -131,14 +144,9 @@
       </Border>
     </Grid>
 
-    <!-- Панель задач -->
-    <controls:TaskbarView Grid.Row="1"/>
-
     <!-- Лаунчер приложений: сетка над доком (бисекция: без Image/функций) -->
     <Grid
         x:Name="AppLibraryOverlay"
-        Grid.Row="0"
-        Grid.RowSpan="2"
         Visibility="Collapsed"
         Tapped="OnAppLibraryBackdropTapped"
         Background="#66000000">
@@ -253,8 +261,6 @@
     <!-- Быстрые настройки и календарь (Stage 9.5): реальные значения сервисов -->
     <Grid
         x:Name="QuickSettingsOverlay"
-        Grid.Row="0"
-        Grid.RowSpan="2"
         Visibility="Collapsed"
         Tapped="OnQuickSettingsBackdropTapped"
         Background="#33000000">

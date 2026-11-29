@@ -15,6 +15,83 @@ namespace MonoDesktop.Platform;
 /// </summary>
 public static class WindowInterop
 {
+    // ================== Курсор (автоскрытие Dock, Stage 11.3) ==================
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetCursorPos(out NativePoint point);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ClientToScreen(IntPtr hWnd, ref NativePoint point);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hWnd);
+
+    /// <summary>
+    /// Позиция курсора относительно клиентской области окна в DIP.
+    /// Нужна автоскрытию Dock: XAML-события над WebView2 (отдельное HWND)
+    /// не приходят вовсе, а опрос курсора работает всегда. null — курсор
+    /// вне окна либо вызов не удался (тогда решение принимает таймер).
+    /// </summary>
+    public static (double X, double Y)? TryGetCursorPositionInWindow(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero || !GetCursorPos(out var cursor))
+        {
+            return null;
+        }
+
+        // Клиентская область: в оконном режиме заголовок сдвигает начало
+        // координат, поэтому переводим экранную точку клиента в экранную.
+        var origin = new NativePoint { X = 0, Y = 0 };
+        if (!ClientToScreen(hWnd, ref origin))
+        {
+            return null;
+        }
+
+        var dpi = GetDpiForWindow(hWnd);
+        var scale = dpi > 0 ? dpi / 96.0 : 1.0;
+
+        var x = (cursor.X - origin.X) / scale;
+        var y = (cursor.Y - origin.Y) / scale;
+
+        if (!GetClientRect(hWnd, out var client))
+        {
+            return (x, y);
+        }
+
+        var width = client.Right / scale;
+        var height = client.Bottom / scale;
+
+        // Курсор на другой стороне экрана/в другом окне — это не «у кромки».
+        if (x < 0 || y < 0 || x > width || y > height)
+        {
+            return null;
+        }
+
+        return (x, y);
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetClientRect(IntPtr hWnd, out NativeRect rect);
+
     // ================== Перечисление ==================
 
     public static IReadOnlyList<WindowCandidate> GetCandidates(string ownProcessName)

@@ -51,6 +51,32 @@
         </StackPanel>
       </Border>
 
+      <!-- Dock -->
+      <Border Style="{StaticResource MonoCardBase}" Padding="24,20">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Dock" Style="{StaticResource MonoSubtitle}"
+                     Foreground="{ThemeResource MonoText1Brush}"/>
+          <Grid ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="2">
+              <TextBlock Text="Скрывать Dock при работе с приложением"
+                         FontSize="13"
+                         Foreground="{ThemeResource MonoText1Brush}"/>
+              <TextBlock Text="Dock появляется при наведении на нижний край экрана и прячется, когда курсор уходит. Выключите, чтобы Dock был виден всегда."
+                         Style="{StaticResource MonoCaption}"
+                         TextWrapping="Wrap"/>
+            </StackPanel>
+            <ToggleSwitch Grid.Column="1"
+                          IsOn="{x:Bind ViewModel.DockAutoHide, Mode=TwoWay}"
+                          AutomationProperties.Name="Скрывать Dock при работе с приложением"
+                          VerticalAlignment="Center"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
       <!-- Mono Files -->
       <Border Style="{StaticResource MonoCardBase}" Padding="24,20">
         <StackPanel Spacing="12">
