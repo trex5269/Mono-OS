@@ -542,6 +542,7 @@ public sealed partial class ShellWindow : Window
         {
             MonoAppCatalog.CalculatorId => typeof(MonoFiles.Pages.CalculatorPage),
             MonoAppCatalog.NotesId => typeof(MonoFiles.Pages.NotesPage),
+            MonoAppCatalog.BrowserId => typeof(MonoFiles.Pages.BrowserPage),
             _ => null,
         };
 

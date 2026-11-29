@@ -53,6 +53,15 @@ public sealed record MonoDataPaths
     /// <summary>Заметки Mono Notes (Stage 9.3).</summary>
     public string NotesFile => Path.Combine(Root, "notes.json");
 
+    /// <summary>Закладки Mono Browser (Stage 9.4).</summary>
+    public string BrowserBookmarksFile => Path.Combine(Root, "browser-bookmarks.json");
+
+    /// <summary>История Mono Browser (Stage 9.4).</summary>
+    public string BrowserHistoryFile => Path.Combine(Root, "browser-history.json");
+
+    /// <summary>Профиль WebView2 (куки, кэш, localStorage) — отдельно от Edge.</summary>
+    public string BrowserUserDataDirectory => Path.Combine(Root, "browser-data");
+
     /// <summary>Кэш иконок приложений/окон (Platform/IconCache, PNG-файлы).</summary>
     public string IconsDirectory => Path.Combine(Root, "icons");
 

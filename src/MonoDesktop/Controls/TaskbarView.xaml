@@ -68,6 +68,7 @@
             <MenuFlyoutItem Text="Приложения" Click="OnAppsClick"/>
             <MenuFlyoutItem Text="Калькулятор" Click="OnCalculatorClick"/>
             <MenuFlyoutItem Text="Заметки" Click="OnNotesClick"/>
+            <MenuFlyoutItem Text="Браузер" Click="OnBrowserClick"/>
             <MenuFlyoutItem Text="Файлы" Click="OnFilesClick"/>
             <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
             <MenuFlyoutItem Text="Настройки" Click="OnSettingsClick"/>

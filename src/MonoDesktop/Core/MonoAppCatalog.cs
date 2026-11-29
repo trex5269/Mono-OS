@@ -28,6 +28,8 @@ public static class MonoAppCatalog
 
     public const string NotesId = "mono.notes";
 
+    public const string BrowserId = "mono.browser";
+
     /// <summary>Все встроенные приложения в порядке показа в лаунчере.</summary>
     public static IReadOnlyList<MonoAppDefinition> All { get; } = new List<MonoAppDefinition>
     {
@@ -35,6 +37,8 @@ public static class MonoAppCatalog
             "Вычисления, история и копирование результата"),
         new(NotesId, "Заметки", "\uE70B",
             "Заметки с автосохранением, поиском и защитой от потери"),
+        new(BrowserId, "Браузер", "\uE774",
+            "Вкладки, поиск, закладки и история"),
     };
 
     /// <summary>Поиск по Id; null — не встроенное приложение.</summary>

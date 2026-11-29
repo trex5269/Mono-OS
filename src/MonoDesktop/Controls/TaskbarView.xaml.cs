@@ -57,6 +57,10 @@ public sealed partial class TaskbarView : UserControl
         => WeakReferenceMessenger.Default.Send(new MonoDesktop.Messages.OpenMonoAppMessage(
             MonoDesktop.Core.MonoAppCatalog.NotesId));
 
+    private void OnBrowserClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default.Send(new MonoDesktop.Messages.OpenMonoAppMessage(
+            MonoDesktop.Core.MonoAppCatalog.BrowserId));
+
     private void OnSwitcherClick(object sender, RoutedEventArgs e)
         => WeakReferenceMessenger.Default
             .Send(new MonoDesktop.Messages.ToggleSwitcherMessage());
