@@ -92,6 +92,10 @@ public sealed partial class BrowserPage : Page
         }
 
         _webReady = false;
+
+        // Вкладки прошлой сессии не должны оставаться в памяти и грузить сеть
+        // при следующем открытии браузера.
+        ViewModel.ResetForClose();
     }
 
     /// <summary>

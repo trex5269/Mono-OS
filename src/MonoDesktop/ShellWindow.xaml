@@ -123,7 +123,7 @@
               Text="Нет открытых окон и приложений"
               Style="{StaticResource MonoCaption}"
               HorizontalAlignment="Center"
-              Visibility="{x:Bind SwitcherViewModel.IsEmpty, Mode=OneWay}"/>
+              Visibility="{x:Bind SwitcherViewModel.EmptyVisibility, Mode=OneWay}"/>
         </StackPanel>
       </Border>
     </Grid>

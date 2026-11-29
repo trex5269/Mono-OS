@@ -365,6 +365,22 @@ public partial class BrowserViewModel : ObservableObject
     [RelayCommand]
     private void ToggleSidePane() => IsSidePaneOpen = !IsSidePaneOpen;
 
+    /// <summary>
+    /// Страница закрывается: сбрасываем вкладки к одной пустой. Иначе при
+    /// повторном открытии браузера остаются вкладки прошлой сессии, каждая
+    /// из которых при следующем показе снова начала бы грузить сеть.
+    /// </summary>
+    public void ResetForClose()
+    {
+        TabSet.Reset();
+        Tabs.Clear();
+        SyncTabs();
+        AddressText = string.Empty;
+        StatusText = string.Empty;
+        IsLoading = false;
+        LoadProgress = 0;
+    }
+
     /// <summary>Обновляет состояние кнопок из модели вкладки.</summary>
     public void RefreshNavigationState()
     {

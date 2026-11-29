@@ -108,6 +108,10 @@ public partial class SwitcherViewModel : ObservableObject
     /// <summary>Список пуст (UI показывает пояснение вместо пустого поля).</summary>
     public bool IsEmpty => Windows.Count == 0;
 
+    /// <summary>Видимость пояснения «нет окон» (готовое значение для x:Bind).</summary>
+    public Microsoft.UI.Xaml.Visibility EmptyVisibility
+        => IsEmpty ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
     /// <summary>
     /// Обновляет список: сначала открытые приложения Mono (активное первым),
     /// затем окна Windows. Снапшот окон запрашивается немедленно — только что
@@ -131,6 +135,7 @@ public partial class SwitcherViewModel : ObservableObject
 
         Windows = new ObservableCollection<SwitcherTileItem>(items);
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(EmptyVisibility));
     }
 
     /// <summary>Активировать окно Windows или открыть приложение Mono.</summary>

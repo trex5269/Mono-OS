@@ -504,6 +504,17 @@ public sealed class BrowserTabSet
 
     /// <summary>Закрывает текущую вкладку.</summary>
     public void CloseActive() => CloseTab(Active);
+
+    /// <summary>
+    /// Сброс к одной пустой вкладке (закрытие браузера). Стек переходов
+    /// каждой вкладки очищается: возврат «назад» в закрытую сессию не нужен.
+    /// </summary>
+    public void Reset()
+    {
+        _tabs.Clear();
+        _activeIndex = -1;
+        AddTab();
+    }
 }
 
 /// <summary>

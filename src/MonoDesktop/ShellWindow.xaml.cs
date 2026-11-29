@@ -616,23 +616,24 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    /// <summary>Возврат на рабочий стол (Esc / пункт меню).</summary>
+    /// <summary>
+    /// Возврат на рабочий стол — ГАРАНТИРОВАННО на DesktopPage.
+    ///
+    /// Прежняя реализация использовала Frame.GoBack(): при цепочке
+    /// Калькулятор → Заметки «Домой» возвращал в Калькулятор, а не на стол.
+    /// История очищается: Esc/«Домой» всегда ведут на рабочий стол.
+    /// </summary>
     private void GoToDesktop()
     {
-        var currentPage = ContentFrame.CurrentSourcePageType;
-        if (currentPage == typeof(DesktopPage))
-        {
-            return;
-        }
-
-        if (ContentFrame.CanGoBack)
-        {
-            ContentFrame.GoBack();
-        }
-        else
+        if (ContentFrame.CurrentSourcePageType != typeof(DesktopPage))
         {
             ContentFrame.Navigate(typeof(DesktopPage));
         }
+
+        // Навигация в Mono — «открыть/закрыть приложение», а не браузерная
+        // история; очистка исключает возврат в уже закрытое приложение.
+        ContentFrame.BackStack.Clear();
+        ContentFrame.ForwardStack.Clear();
     }
 
     // ================== Встроенные приложения Mono (Stage 9.2) ==================
@@ -655,6 +656,12 @@ public sealed partial class ShellWindow : Window
         if (ContentFrame.CurrentSourcePageType != target)
         {
             ContentFrame.Navigate(target);
+
+            // Между приложениями не «ходим назад»: держать прежнюю страницу в
+            // BackStack нельзя — это живой экземпляр (браузер с WebView2,
+            // редактор заметок), он занимает память и продолжает работать.
+            ContentFrame.BackStack.Clear();
+            ContentFrame.ForwardStack.Clear();
         }
     }
 

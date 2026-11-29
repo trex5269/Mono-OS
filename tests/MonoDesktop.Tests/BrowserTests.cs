@@ -353,6 +353,81 @@ public sealed class BrowserTests : IDisposable
         Assert.False(stack.CanGoForward);
     }
 
+    // ================== Вкладки ==================
+
+    [Fact]
+    public void Tab_set_starts_with_one_tab()
+    {
+        var set = new BrowserTabSet();
+        Assert.Single(set.Tabs);
+        Assert.NotNull(set.Active);
+    }
+
+    [Fact]
+    public void New_tab_becomes_active()
+    {
+        var set = new BrowserTabSet();
+        var added = set.AddTab("https://example.com");
+
+        Assert.Equal(2, set.Tabs.Count);
+        Assert.Same(added, set.Active);
+    }
+
+    [Fact]
+    public void Closing_active_tab_activates_neighbour()
+    {
+        var set = new BrowserTabSet();
+        var second = set.AddTab("https://b.example");
+        var third = set.AddTab("https://c.example");
+
+        set.CloseTab(third);
+
+        Assert.Equal(2, set.Tabs.Count);
+        Assert.Contains(set.Active, set.Tabs);
+        Assert.NotSame(third, set.Active);
+    }
+
+    [Fact]
+    public void Closing_last_tab_opens_fresh_one()
+    {
+        var set = new BrowserTabSet();
+        set.CloseTab(set.Active);
+
+        // Последняя вкладка не закрывается «в никуда» — открывается новая.
+        Assert.Single(set.Tabs);
+        Assert.NotNull(set.Active);
+    }
+
+    /// <summary>Сброс при закрытии браузера: одна пустая вкладка, без истории.</summary>
+    [Fact]
+    public void Reset_leaves_single_empty_tab()
+    {
+        var set = new BrowserTabSet();
+        set.AddTab("https://a.example");
+        set.AddTab("https://b.example");
+
+        set.Reset();
+
+        Assert.Single(set.Tabs);
+        Assert.Null(set.Active.Url);
+        Assert.False(set.Active.CanGoBack);
+        Assert.False(set.Active.CanGoForward);
+    }
+
+    /// <summary>Reset снимает состояние «запущено» — старые адреса не грузятся.</summary>
+    [Fact]
+    public void Reset_clears_navigation_stack_of_surviving_tab()
+    {
+        var set = new BrowserTabSet();
+        set.Active.Navigate("https://example.com");
+        set.Active.Navigate("https://example.com/page");
+
+        set.Reset();
+
+        Assert.Null(set.Active.Url);
+        Assert.Equal(string.Empty, set.Active.Title);
+    }
+
     // ================== Хранилища ==================
 
     [Fact]
