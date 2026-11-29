@@ -208,6 +208,18 @@ public sealed partial class ShellWindow : Window
 
         Closed += (_, _) =>
         {
+            // Незаписанная правка заметок: Unloaded страницы при закрытии окна
+            // может не вызваться, поэтому дописываем явно (данные не теряются).
+            try
+            {
+                App.Services.GetRequiredService<MonoFiles.ViewModels.NotesViewModel>()
+                    .FlushPending();
+            }
+            catch (Exception)
+            {
+                // Сбой записи уже отражён в модели, выход не блокируется.
+            }
+
             // Сессия: финальная запись ДО освобождения ресурсов.
             _session.Save();
 

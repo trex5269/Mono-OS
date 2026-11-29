@@ -16,7 +16,21 @@ public sealed partial class CalculatorPage : Page
         ViewModel = App.Services.GetRequiredService<CalculatorViewModel>();
         InitializeComponent();
 
-        Loaded += (_, _) => Focus(FocusState.Programmatic);
+        // Фокус на странице: клавиатура работает сразу после открытия и после
+        // возврата из свёрнутого окна (Loaded срабатывает повторно).
+        Loaded += OnPageLoaded;
+    }
+
+    private void OnPageLoaded(object sender, RoutedEventArgs e)
+    {
+        Focus(FocusState.Programmatic);
+
+        // Поле ввода получает фокус, чтобы печать сразу шла в выражение.
+        if (ExpressionBox.Focus(FocusState.Programmatic) is false)
+        {
+            // Поле недоступно (например, страница ещё не в дереве) — фокус
+            // остаётся на странице, обработчик KeyDown продолжает работать.
+        }
     }
 
     private void OnDigitClick(object sender, RoutedEventArgs e)
