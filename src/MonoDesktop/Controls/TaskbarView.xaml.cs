@@ -89,6 +89,10 @@ public sealed partial class TaskbarView : UserControl
         _contextChip = chip;
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
         {
+            // Встроенное приложение Mono не имеет hwnd, но его окном служит
+            // страница оболочки: «Свернуть»/«Закрыть» для него реальны (Stage 11.2).
+            var canOperate = chip.HasWindow || (chip.IsMonoApp && chip.IsRunning);
+
             item.Visibility = item.Text switch
             {
                 "Открыть" => chip.WindowKey is null
@@ -97,7 +101,10 @@ public sealed partial class TaskbarView : UserControl
                     ? Visibility.Visible : Visibility.Collapsed,
                 "Открепить" => chip.CanUnpin
                     ? Visibility.Visible : Visibility.Collapsed,
-                "Свернуть" or "Развернуть" or "Закрыть" => chip.HasWindow
+                "Свернуть" or "Закрыть" => canOperate
+                    ? Visibility.Visible : Visibility.Collapsed,
+                // «Развернуть» для страницы оболочки не имеет смысла.
+                "Развернуть" => chip.HasWindow
                     ? Visibility.Visible : Visibility.Collapsed,
                 _ => Visibility.Visible,
             };
@@ -122,6 +129,15 @@ public sealed partial class TaskbarView : UserControl
         var chip = ChipFromMenuItem(sender);
         if (chip is not null)
         {
+            // «Открыть» у свёрнутого Mono-приложения обязан именно открыть его
+            // (а не свернуть по признаку активности) — шлём запрос напрямую.
+            if (chip.IsMonoApp)
+            {
+                WeakReferenceMessenger.Default.Send(
+                    new MonoDesktop.Messages.OpenMonoAppMessage(chip.LaunchPath));
+                return;
+            }
+
             ViewModel.ActivateOrMinimizeCommand.Execute(chip);
         }
     }

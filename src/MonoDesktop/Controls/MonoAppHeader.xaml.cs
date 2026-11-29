@@ -10,8 +10,8 @@ namespace MonoDesktop.Controls;
 /// <summary>
 /// Единая шапка встроенного приложения Mono (Stage 10.1): название, кнопка
 /// «Домой», свернуть, развернуть/восстановить, закрыть. Все действия реальные:
-///  · «Домой»  — возврат на рабочий стол (Esc делает то же);
-///  · свернуть — оболочка уходит в свёрнутое окно (Win32 Minimize);
+///  · «Домой»  — возврат на рабочий стол (приложение остаётся открытым);
+///  · свернуть — приложение уходит в Dock, оболочка продолжает работать (Stage 11.2);
 ///  · развернуть — переключение fullscreen/окно;
 ///  · закрыть  — приложение закрывается, оболочка возвращается на рабочий стол.
 ///
@@ -21,7 +21,7 @@ namespace MonoDesktop.Controls;
 public sealed partial class MonoAppHeader : UserControl
 {
     private MonoAppSession? _session;
-    private string? _appId;
+    private string _appId = string.Empty;
 
     public MonoAppHeader()
     {
@@ -69,9 +69,13 @@ public sealed partial class MonoAppHeader : UserControl
     private void OnHomeClick(object sender, RoutedEventArgs e)
         => WeakReferenceMessenger.Default.Send(new ShowDesktopMessage());
 
-    /// <summary>Свернуть оболочку (реальное сворачивание окна Windows).</summary>
+    /// <summary>
+    /// Свернуть приложение (НЕ окно оболочки): страница уходит в Dock,
+    /// Mono остаётся на экране. Stage 11.2 — исправление критического дефекта,
+    /// когда кнопка «Свернуть» сворачивала всю оболочку.
+    /// </summary>
     private void OnMinimizeClick(object sender, RoutedEventArgs e)
-        => WeakReferenceMessenger.Default.Send(new WindowMinimizeRequest());
+        => WeakReferenceMessenger.Default.Send(new MinimizeMonoAppMessage(_appId));
 
     /// <summary>Развернуть/восстановить оболочку.</summary>
     private void OnMaximizeClick(object sender, RoutedEventArgs e)

@@ -63,8 +63,8 @@ public sealed class DockChipItem
     /// <summary>Есть живое окно — доступны оконные операции.</summary>
     public bool HasWindow => WindowKey is not null;
 
-    /// <summary>Можно закрепить: живое незакреплённое окно.</summary>
-    public bool CanPin => HasWindow && !IsPinned;
+    /// <summary>Можно закрепить: живое окно или открытое приложение Mono.</summary>
+    public bool CanPin => (HasWindow || (IsMonoApp && IsRunning)) && !IsPinned;
 
     /// <summary>Можно открепить.</summary>
     public bool CanUnpin => IsPinned;

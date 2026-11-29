@@ -88,7 +88,40 @@ public static class DockStripBuilder
                 WindowCount: matched.Count));
         }
 
-        // 2. Незакреплённые живые окна.
+        // 2. Открытые встроенные приложения Mono, которых нет среди закреплений
+        //    (Stage 11.2). Без этого свёрнутое приложение пропадало бы из дока
+        //    и вернуть его было бы нечем: Win32-монитор такие страницы не видит.
+        if (appSession is not null)
+        {
+            foreach (var appId in appSession.OpenApps)
+            {
+                if (pinned.Any(p => string.Equals(
+                        MonoAppCatalog.Find(p.LaunchPath)?.Id, appId,
+                        StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                var app = MonoAppCatalog.Find(appId);
+                if (app is null)
+                {
+                    continue;
+                }
+
+                result.Add(new DockItem(
+                    WindowKey: null,
+                    LaunchPath: app.Id,
+                    Name: app.Name,
+                    IconPath: string.Empty,
+                    IsPinned: false,
+                    IsRunning: true,
+                    IsActive: string.Equals(
+                        appSession.ActiveAppId, app.Id, StringComparison.OrdinalIgnoreCase),
+                    WindowCount: 1));
+            }
+        }
+
+        // 3. Незакреплённые живые окна.
         foreach (var window in unpinnedWindows)
         {
             result.Add(new DockItem(

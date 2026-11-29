@@ -154,4 +154,108 @@ public sealed class MonoAppCatalogTests
         var chip = Assert.Single(strip);
         Assert.False(chip.IsRunning);
     }
+
+    // ================== Открытые, но не закреплённые приложения (Stage 11.2) ==================
+
+    /// <summary>
+    /// Приложение открыто, но не закреплено — оно обязано появиться в доке.
+    /// Иначе свёрнутое приложение исчезает бесследно: Win32-монитор страницы
+    /// оболочки не видит, вернуть его из панели было бы нечем.
+    /// </summary>
+    [Fact]
+    public void Open_unpinned_app_is_appended_to_strip()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.BrowserId);
+
+        var strip = DockStripBuilder.Build([], [], foregroundKey: 0, appSession: session);
+
+        var chip = Assert.Single(strip);
+        Assert.Equal(MonoAppCatalog.BrowserId, chip.LaunchPath);
+        Assert.Equal("Браузер", chip.Name);
+        Assert.False(chip.IsPinned);
+        Assert.True(chip.IsRunning);
+        Assert.True(chip.IsActive);
+        Assert.Null(chip.WindowKey);
+    }
+
+    /// <summary>Свёрнутое приложение остаётся в доке, но не помечено активным.</summary>
+    [Fact]
+    public void Minimized_unpinned_app_stays_in_strip_but_not_active()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.BrowserId);
+        session.Minimize(MonoAppCatalog.BrowserId);
+
+        var strip = DockStripBuilder.Build([], [], foregroundKey: 0, appSession: session);
+
+        var chip = Assert.Single(strip);
+        Assert.True(chip.IsRunning);
+        Assert.False(chip.IsActive);
+    }
+
+    /// <summary>Закреплённое приложение не дублируется во второй секции.</summary>
+    [Fact]
+    public void Pinned_open_app_is_not_duplicated()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.NotesId);
+
+        var strip = DockStripBuilder.Build(
+            new List<PinnedItem> { new(MonoAppCatalog.NotesId, "Заметки", "") },
+            [], foregroundKey: 0, appSession: session);
+
+        var chip = Assert.Single(strip);
+        Assert.True(chip.IsPinned);
+        Assert.True(chip.IsRunning);
+    }
+
+    /// <summary>Несколько открытых незакреплённых приложений — все в доке.</summary>
+    [Fact]
+    public void All_open_unpinned_apps_appear()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.CalculatorId);
+        session.Activate(MonoAppCatalog.NotesId);
+        session.Activate(MonoAppCatalog.BrowserId);
+
+        var strip = DockStripBuilder.Build([], [], foregroundKey: 0, appSession: session);
+
+        Assert.Equal(3, strip.Count);
+        Assert.All(strip, chip => Assert.True(chip.IsRunning));
+        Assert.Single(strip, chip => chip.IsActive);
+        Assert.Equal(MonoAppCatalog.BrowserId, strip.Single(chip => chip.IsActive).LaunchPath);
+    }
+
+    /// <summary>Закрытое приложение исчезает из дока (ресурсы освобождены).</summary>
+    [Fact]
+    public void Closed_unpinned_app_disappears_from_strip()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.CalculatorId);
+        session.Close(MonoAppCatalog.CalculatorId);
+
+        var strip = DockStripBuilder.Build([], [], foregroundKey: 0, appSession: session);
+
+        Assert.Empty(strip);
+    }
+
+    /// <summary>Открытие приложения не должно подмешиваться к чужим окнам.</summary>
+    [Fact]
+    public void Unpinned_mono_app_comes_before_windows()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.CalculatorId);
+
+        var windows = new List<WindowInfo>
+        {
+            new(new System.IntPtr(0x1234), "Блокнот", "notepad",
+                string.Empty, @"C:\Windows\notepad.exe", string.Empty),
+        };
+
+        var strip = DockStripBuilder.Build([], windows, foregroundKey: 0, appSession: session);
+
+        Assert.Equal(MonoAppCatalog.CalculatorId, strip[0].LaunchPath);
+        Assert.Single(strip, chip => chip.WindowKey is not null);
+    }
 }

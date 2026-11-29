@@ -185,14 +185,32 @@ public partial class TaskbarViewModel : ObservableObject
         => WeakReferenceMessenger.Default.Send(new ToggleFullScreenRequest());
 
     /// <summary>
-    /// Клик по элементу дока: закрепление без окна → запуск;
-    /// живое окно → активное сворачивается, остальные на передний план.
+    /// Клик по элементу дока: закрепление без окна → запуск; живое окно →
+    /// активное сворачивается, остальные на передний план; активное встроенное
+    /// приложение Mono → свернуть в Dock (Stage 11.2).
     /// </summary>
     [RelayCommand]
     private void ActivateOrMinimize(DockChipItem? chip)
     {
         if (chip is null)
         {
+            return;
+        }
+
+        // Встроенное приложение Mono: активно → свернуть, иначе открыть/восстановить.
+        if (chip.IsMonoApp)
+        {
+            if (chip.IsActive)
+            {
+                WeakReferenceMessenger.Default.Send(
+                    new Messages.MinimizeMonoAppMessage(chip.LaunchPath));
+            }
+            else
+            {
+                WeakReferenceMessenger.Default.Send(
+                    new Messages.OpenMonoAppMessage(chip.LaunchPath));
+            }
+
             return;
         }
 
@@ -258,21 +276,45 @@ public partial class TaskbarViewModel : ObservableObject
         }
     }
 
-    /// <summary>Закрыть окно.</summary>
+    /// <summary>Закрыть окно (встроенное приложение Mono — закрыть страницу).</summary>
     [RelayCommand]
     private void CloseWindow(DockChipItem? chip)
     {
-        if (chip?.WindowKey is { } hwnd)
+        if (chip is null)
+        {
+            return;
+        }
+
+        if (chip.IsMonoApp)
+        {
+            WeakReferenceMessenger.Default.Send(
+                new Messages.CloseMonoAppMessage(chip.LaunchPath));
+            return;
+        }
+
+        if (chip.WindowKey is { } hwnd)
         {
             _windowActions.Close(hwnd);
         }
     }
 
-    /// <summary>Свернуть окно.</summary>
+    /// <summary>Свернуть окно (встроенное приложение Mono — убрать в Dock).</summary>
     [RelayCommand]
     private void MinimizeWindow(DockChipItem? chip)
     {
-        if (chip?.WindowKey is { } hwnd)
+        if (chip is null)
+        {
+            return;
+        }
+
+        if (chip.IsMonoApp)
+        {
+            WeakReferenceMessenger.Default.Send(
+                new Messages.MinimizeMonoAppMessage(chip.LaunchPath));
+            return;
+        }
+
+        if (chip.WindowKey is { } hwnd)
         {
             _windowActions.Minimize(hwnd);
         }

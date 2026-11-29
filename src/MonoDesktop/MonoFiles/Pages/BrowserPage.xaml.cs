@@ -26,6 +26,10 @@ public sealed partial class BrowserPage : Page
         ViewModel = App.Services.GetRequiredService<BrowserViewModel>();
         InitializeComponent();
 
+        // Свёрнутое приложение возвращается на ту же страницу, где остановилось:
+        // вкладки живут в singleton-модели, а не в жизненном цикле страницы.
+        _pendingUrl = ViewModel.ActiveTab.Url ?? BrowserAddress.HomeUrl;
+
         ViewModel.NavigationRequested += OnNavigationRequested;
         ViewModel.CommandRequested += OnCommandRequested;
 
@@ -93,9 +97,10 @@ public sealed partial class BrowserPage : Page
 
         _webReady = false;
 
-        // Вкладки прошлой сессии не должны оставаться в памяти и грузить сеть
-        // при следующем открытии браузера.
-        ViewModel.ResetForClose();
+        // Вкладки НЕ сбрасываются: страница выгружается и при сворачивании
+        // приложения в Dock, и при уходе на рабочий стол — вкладки обязаны это
+        // пережить. Сброс при настоящем закрытии выполняет оболочка
+        // (ShellWindow.CloseMonoApp → BrowserViewModel.ResetForClose).
     }
 
     /// <summary>
