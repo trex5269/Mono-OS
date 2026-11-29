@@ -19,14 +19,21 @@ public sealed class DockService
 
     private readonly IconCache _iconCache = new();
 
-    /// <summary>Строит полосу: закрепления (из хранилища) + живые окна монитора.</summary>
+    /// <summary>
+    /// Строит полосу: закрепления (из хранилища) + живые окна монитора.
+    /// Встроенные приложения Mono не окна Win32 — их «запущенность» берётся
+    /// из <see cref="MonoAppSession"/> (какие страницы открыты в оболочке).
+    /// </summary>
     public async System.Threading.Tasks.Task<IReadOnlyList<DockItem>> BuildStripAsync(
         IReadOnlyList<WindowInfo> windows, long foregroundKey)
     {
         var pinned = LoadPinnedItems();
         return await System.Threading.Tasks.Task.Run(
-            () => DockStripBuilder.Build(pinned, windows, foregroundKey));
+            () => DockStripBuilder.Build(pinned, windows, foregroundKey, AppSession));
     }
+
+    /// <summary>Сессия встроенных приложений (устанавливается при старте оболочки).</summary>
+    public Core.MonoAppSession? AppSession { get; set; }
 
     /// <summary>Закрепить приложение (exe или .lnk путь запуска).</summary>
     public void Pin(string launchPath)

@@ -20,6 +20,8 @@ public sealed partial class NotesPage : Page
         ViewModel = App.Services.GetRequiredService<NotesViewModel>();
         InitializeComponent();
 
+        // Автосохранение из таймера обновляет список — только через UI-поток.
+        ViewModel.DispatcherQueue = DispatcherQueue;
         ViewModel.Reload();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;

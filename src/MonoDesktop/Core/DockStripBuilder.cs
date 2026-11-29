@@ -24,12 +24,14 @@ public static class DockStripBuilder
     /// <summary>
     /// Строит полосу дока: сначала закреплённые (в сохранённом порядке),
     /// затем незакреплённые живые окна. Закрепление с запущенным окном
-    /// получает флаги IsRunning/IsActive.
+    /// получает флаги IsRunning/IsActive. Встроенные приложения Mono
+    /// «запущены», если их страница открыта в оболочке.
     /// </summary>
     public static List<DockItem> Build(
         IReadOnlyList<PinnedItem> pinned,
         IReadOnlyList<WindowInfo> windows,
-        long foregroundKey)
+        long foregroundKey,
+        MonoAppSession? appSession = null)
     {
         ArgumentNullException.ThrowIfNull(pinned);
         ArgumentNullException.ThrowIfNull(windows);
@@ -41,6 +43,26 @@ public static class DockStripBuilder
 
         foreach (var pin in pinned)
         {
+            // Встроенное приложение Mono: не окно Win32, состояние — из сессии.
+            if (MonoAppCatalog.Find(pin.LaunchPath) is { } monoApp)
+            {
+                var isOpen = appSession?.IsOpen(monoApp.Id) == true;
+                var isMonoActive = isOpen && string.Equals(
+                    appSession?.ActiveAppId, monoApp.Id, StringComparison.OrdinalIgnoreCase);
+
+                result.Add(new DockItem(
+                    WindowKey: null,
+                    LaunchPath: pin.LaunchPath,
+                    Name: string.IsNullOrWhiteSpace(pin.Name) ? monoApp.Name : pin.Name,
+                    IconPath: pin.IconPath,
+                    IsPinned: true,
+                    IsRunning: isOpen,
+                    IsActive: isMonoActive,
+                    WindowCount: isOpen ? 1 : 0));
+
+                continue;
+            }
+
             var matched = windows
                 .Where(w => MatchesRunning(pin.LaunchPath, w.ExePath, w.ProcessName))
                 .ToList();

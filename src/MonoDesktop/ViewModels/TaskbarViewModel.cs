@@ -25,6 +25,9 @@ public partial class TaskbarViewModel : ObservableObject
     private readonly AudioService _audio;
     private readonly NetworkStatusService _network;
 
+    /// <summary>Сессия встроенных приложений (Stage 10.1): их нет среди окон Win32.</summary>
+    private readonly Core.MonoAppSession _appSession;
+
     /// <summary>Подавляет применение темы при программной установке начального значения.</summary>
     private bool _suppressThemeApply;
 
@@ -35,7 +38,8 @@ public partial class TaskbarViewModel : ObservableObject
         WindowActionsService windowActions,
         DockService dock,
         AudioService audio,
-        NetworkStatusService network)
+        NetworkStatusService network,
+        Core.MonoAppSession appSession)
     {
         _clock = clock;
         _themeService = themeService;
@@ -44,6 +48,11 @@ public partial class TaskbarViewModel : ObservableObject
         _dock = dock;
         _audio = audio;
         _network = network;
+        _appSession = appSession;
+
+        // Открытие/закрытие встроенного приложения — перестроить полосу дока:
+        // такие приложения не окна Win32, монитор окон их не увидит.
+        _appSession.Changed += (_, _) => RefreshDock();
 
         // Синхронизируем тумблер с ФАКТИЧЕСКОЙ темой (в т.ч. при живой смене
         // системной в режиме Default). Подавляем применение, чтобы не зациклить

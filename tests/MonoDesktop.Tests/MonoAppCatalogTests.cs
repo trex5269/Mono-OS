@@ -80,4 +80,78 @@ public sealed class MonoAppCatalogTests
         Assert.True(DockStripBuilder.MatchesRunning(
             @"C:\Windows\notepad.exe", @"C:\Windows\System32\notepad.exe", "notepad"));
     }
+
+    // ================== Состояние чипа в доке (Stage 10.3) ==================
+
+    /// <summary>Закреплённое приложение открыто в оболочке — чип «запущен».</summary>
+    [Fact]
+    public void Pinned_app_marks_running_when_its_page_is_open()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.CalculatorId);
+
+        var strip = DockStripBuilder.Build(
+            new List<PinnedItem> { new(MonoAppCatalog.CalculatorId, "Калькулятор", "") },
+            [], foregroundKey: 0, appSession: session);
+
+        var chip = Assert.Single(strip);
+        Assert.True(chip.IsRunning);
+        Assert.True(chip.IsActive);
+        Assert.Equal(1, chip.WindowCount);
+    }
+
+    /// <summary>Приложение открыто, но активно другое — чип не активен.</summary>
+    [Fact]
+    public void Open_app_is_not_active_when_another_app_is_foreground()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.CalculatorId);
+        session.Activate(MonoAppCatalog.NotesId);
+
+        var strip = DockStripBuilder.Build(
+            new List<PinnedItem>
+            {
+                new(MonoAppCatalog.CalculatorId, "Калькулятор", ""),
+                new(MonoAppCatalog.NotesId, "Заметки", ""),
+            },
+            [], foregroundKey: 0, appSession: session);
+
+        var calc = strip.Single(s => s.LaunchPath == MonoAppCatalog.CalculatorId);
+        var notes = strip.Single(s => s.LaunchPath == MonoAppCatalog.NotesId);
+
+        Assert.True(calc.IsRunning);
+        Assert.False(calc.IsActive);
+        Assert.True(notes.IsRunning);
+        Assert.True(notes.IsActive);
+    }
+
+    /// <summary>Приложение закрыли — чип больше не «запущен», но закрепление осталось.</summary>
+    [Fact]
+    public void Closed_app_chip_is_pinned_but_not_running()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.CalculatorId);
+        session.Close(MonoAppCatalog.CalculatorId);
+
+        var strip = DockStripBuilder.Build(
+            new List<PinnedItem> { new(MonoAppCatalog.CalculatorId, "Калькулятор", "") },
+            [], foregroundKey: 0, appSession: session);
+
+        var chip = Assert.Single(strip);
+        Assert.True(chip.IsPinned);
+        Assert.False(chip.IsRunning);
+        Assert.False(chip.IsActive);
+    }
+
+    /// <summary>Без сессии док строится как раньше (обратная совместимость).</summary>
+    [Fact]
+    public void Dock_builds_without_session()
+    {
+        var strip = DockStripBuilder.Build(
+            new List<PinnedItem> { new(MonoAppCatalog.CalculatorId, "Калькулятор", "") },
+            [], foregroundKey: 0);
+
+        var chip = Assert.Single(strip);
+        Assert.False(chip.IsRunning);
+    }
 }

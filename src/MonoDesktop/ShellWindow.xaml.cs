@@ -40,7 +40,6 @@ public sealed partial class ShellWindow : Window
     /// <summary>Сессия встроенных приложений: док и свитчер видят открытые приложения (Stage 10.1).</summary>
     private Core.MonoAppSession MonoAppSession { get; } =
         App.Services.GetRequiredService<Core.MonoAppSession>();
-
     private HotkeyRegistration? _hotkey;
     private Platform.SessionEndWatcher? _sessionEndWatcher;
 
@@ -73,6 +72,9 @@ public sealed partial class ShellWindow : Window
         // Смена темы (в т.ч. живая системная) — мягкий переход содержимого.
         App.Services.GetRequiredService<ThemeService>().EffectiveThemeChanged += (_, _) =>
             Design.Motion.AnimateThemeChange(ContentFrame);
+
+        // Док узнаёт сессию приложений: их состояние не видно Win32-монитору.
+        App.Services.GetRequiredService<Services.DockService>().AppSession = MonoAppSession;
 
         // Recovery (Stage 8.3.3/8.3.4): оценка прошлого запуска + владение heartbeat.
         _recovery.Initialize(DispatcherQueue.GetForCurrentThread());

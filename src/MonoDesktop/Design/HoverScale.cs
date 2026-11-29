@@ -44,12 +44,40 @@ public static class HoverScale
         {
             element.Loaded -= OnLoaded;
 
+            // Отписка при выгрузке: страницы пересоздаются при навигации, и без
+            // этого обработчики накапливались бы на элементах (утечка подписок
+            // и лишние вызовы анимации).
+            element.Unloaded -= OnUnloaded;
+            element.Unloaded += OnUnloaded;
+
             // Масштабируем из середины: центр пересчитывается при изменении размера.
-            element.SizeChanged += (_, _) => UpdateCenterPoint(element);
+            element.SizeChanged -= OnSizeChanged;
+            element.SizeChanged += OnSizeChanged;
             UpdateCenterPoint(element);
 
+            element.PointerEntered -= OnPointerEntered;
             element.PointerEntered += OnPointerEntered;
+            element.PointerExited -= OnPointerExited;
             element.PointerExited += OnPointerExited;
+        }
+    }
+
+    private static void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement element)
+        {
+            element.Unloaded -= OnUnloaded;
+            element.SizeChanged -= OnSizeChanged;
+            element.PointerEntered -= OnPointerEntered;
+            element.PointerExited -= OnPointerExited;
+        }
+    }
+
+    private static void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is FrameworkElement element)
+        {
+            UpdateCenterPoint(element);
         }
     }
 

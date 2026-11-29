@@ -247,6 +247,13 @@ public partial class NotesViewModel : ObservableObject
 
     private System.Threading.Timer? _autosaveTimer;
 
+    /// <summary>
+    /// UI-диспетчер для записи из таймера. Автосохранение срабатывает в фоновом
+    /// потоке, а ObservableCollection (список заметок) можно менять только в
+    /// UI-потоке — иначе WinUI бросает исключение или тихо ломает биндинг.
+    /// </summary>
+    public Microsoft.UI.Dispatching.DispatcherQueue? DispatcherQueue { get; set; }
+
     private void ScheduleAutosave()
     {
         _autosaveTimer ??= new System.Threading.Timer(
@@ -260,6 +267,25 @@ public partial class NotesViewModel : ObservableObject
     {
         try
         {
+            // Сохранение на диск можно выполнять в фоне, а вот обновление
+            // ObservableCollection — только в UI-потоке.
+            var dispatcher = DispatcherQueue;
+            if (dispatcher is not null && !dispatcher.HasThreadAccess)
+            {
+                dispatcher.TryEnqueue(() =>
+                {
+                    try
+                    {
+                        FlushPending();
+                    }
+                    catch (Exception)
+                    {
+                        // Ошибка уже отражена в SaveErrorText.
+                    }
+                });
+                return;
+            }
+
             FlushPending();
         }
         catch (Exception)
