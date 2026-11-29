@@ -1,9 +1,9 @@
 using System;
-using System.Linq;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using MonoDesktop.Core;
 using MonoDesktop.ViewModels;
 
 namespace MonoDesktop.Pages;
@@ -12,9 +12,9 @@ public sealed partial class DesktopPage : Page
 {
     // Геометрия и математика перетаскивания — в Core (тестируется без UI):
     // DesktopShortcutLayout.CellWidth / CellHeight / CanvasPadding / PixelsToCell.
-    private const double CellWidth = Core.DesktopShortcutLayout.CellWidth;
-    private const double CellHeight = Core.DesktopShortcutLayout.CellHeight;
-    private const double CanvasPadding = Core.DesktopShortcutLayout.CanvasPadding;
+    private const double CellWidth = DesktopShortcutLayout.CellWidth;
+    private const double CellHeight = DesktopShortcutLayout.CellHeight;
+    private const double CanvasPadding = DesktopShortcutLayout.CanvasPadding;
 
     public DesktopViewModel ViewModel { get; }
 
@@ -34,6 +34,9 @@ public sealed partial class DesktopPage : Page
 
     private void UpdateGridRows()
     {
+        // Canvas в ItemsControl растянут на всю высоту хоста; крайние отступы
+        // по 12 DIP заложены в позиции ярлыков (CellToPixels), поэтому
+        // полезная высота — минус два отступа.
         var available = IconsHost.ActualHeight - CanvasPadding * 2;
         var rows = Math.Max(1, (int)(available / CellHeight));
         if (rows != ViewModel.GridRows)
@@ -44,15 +47,6 @@ public sealed partial class DesktopPage : Page
     }
 
     // ================== Запуск ==================
-
-    private async void OnIconDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
-    {
-        if (IconFrom(sender) is { } icon)
-        {
-            e.Handled = true;
-            await ViewModel.LaunchAsync(icon);
-        }
-    }
 
     private async void OnIconOpenClick(object sender, RoutedEventArgs e)
     {
@@ -73,21 +67,26 @@ public sealed partial class DesktopPage : Page
     private static DesktopIconItem? IconFrom(object sender)
         => (sender as FrameworkElement)?.DataContext as DesktopIconItem;
 
-    // ================== Перемещение ярлыков (pointer на хосте) ==================
+    // ================== Жест: клик запускает, drag перемещает ==================
 
-
+    private readonly DesktopIconGesture _gesture = new();
     private DesktopIconItem? _dragIcon;
     private FrameworkElement? _dragContainer;
     private Windows.Foundation.Point _dragStartPoint;
     private Windows.Foundation.Point _iconOrigin;
-    private bool _isDragging;
     private Microsoft.UI.Input.InputCursor? _grabCursor;
+    private bool _dragBegun;
+    private bool _captured;
 
     /// <summary>
     /// Нажатие на хосте ярлыков. Обработчик на хосте, а не на элементе шаблона:
     /// события шаблона DataTemplate не приходили (диагностика показала пустой
     /// лог), из-за чего перетаскивание не начиналось вовсе. Хост получает
     /// события всегда, а координаты сразу в системе Canvas.
+    ///
+    /// Захват указателя здесь НЕ берётся: захват на нажатии переадресует все
+    /// последующие события хосту и ломает распознавание клика. Захватываем
+    /// только после того, как движение превысило порог (см. Moved).
     /// </summary>
     private void OnHostPointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -98,41 +97,55 @@ public sealed partial class DesktopPage : Page
         }
 
         var icon = FindIconAt(point.Position, out var container);
-        if (icon is null || container is null)
+        _gesture.Press(icon?.Id, point.Position.X, point.Position.Y);
+
+        if (icon is null)
         {
+            _dragIcon = null;
+            _dragContainer = null;
             return;
         }
 
+        // Запуск не должен зависеть от контейнера: даже если ItemsControl ещё
+        // не создал визуальный элемент (или его не удалось найти), отпускание
+        // обязано запустить приложение. Контейнер нужен только переносу.
         _dragIcon = icon;
         _dragContainer = container;
         _dragStartPoint = point.Position;
         _iconOrigin = new Windows.Foundation.Point(icon.IconLeft, icon.IconTop);
-        _isDragging = false;
-
-        // Захват указателя: перемещения приходят даже за пределами хоста,
-        // поэтому бросок «в воздух» не теряется.
-        IconsHost.CapturePointer(e.Pointer);
     }
 
     private void OnHostPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (_dragIcon is null || _dragContainer is null)
+        if (_dragIcon is null)
         {
             return;
         }
 
         var position = e.GetCurrentPoint(IconsHost).Position;
-        var dx = position.X - _dragStartPoint.X;
-        var dy = position.Y - _dragStartPoint.Y;
+        _gesture.MoveTo(position.X, position.Y);
 
-        if (!_isDragging)
+        if (!_gesture.IsDragging)
         {
-            if (!Core.DesktopShortcutLayout.ExceedsDragThreshold(dx, dy))
-            {
-                return;
-            }
+            return;
+        }
 
-            _isDragging = true;
+        // Перенос без найденного контейнера невозможен — но жест не ломается:
+        // он просто остаётся кликом (запуск сработает на отпускании).
+        if (_dragContainer is null)
+        {
+            return;
+        }
+
+        if (!_dragBegun)
+        {
+            _dragBegun = true;
+
+            // Захват берётся ровно один раз — в момент, когда жест стал
+            // переносом. Перемещения приходят даже за пределами хоста,
+            // поэтому бросок «в воздух» не теряется.
+            _captured = IconsHost.CapturePointer(e.Pointer);
+
             try
             {
                 ProtectedCursor = _grabCursor ??=
@@ -145,28 +158,30 @@ public sealed partial class DesktopPage : Page
             }
         }
 
+        var dx = position.X - _dragStartPoint.X;
+        var dy = position.Y - _dragStartPoint.Y;
         Canvas.SetLeft(_dragContainer, Math.Max(0, _iconOrigin.X + dx));
         Canvas.SetTop(_dragContainer, Math.Max(0, _iconOrigin.Y + dy));
     }
 
-    private void OnHostPointerReleased(object sender, PointerRoutedEventArgs e)
+    private async void OnHostPointerReleased(object sender, PointerRoutedEventArgs e)
     {
         if (_dragIcon is null)
         {
+            _gesture.Cancel();
             return;
         }
 
-        IconsHost.ReleasePointerCapture(e.Pointer);
+        var icon = _dragIcon;
+        var outcome = _gesture.Release();
 
-        if (_isDragging)
+        if (outcome == DesktopGestureOutcome.Move && _dragContainer is not null)
         {
             var position = e.GetCurrentPoint(IconsHost).Position;
-            var icon = _dragIcon;
-
             ResetDrag();
 
             // Математика ячейки — в Core (проверено тестами).
-            var (column, row) = Core.DesktopShortcutLayout.PixelsToCell(
+            var (column, row) = DesktopShortcutLayout.PixelsToCell(
                 position.X, position.Y, ViewModel.GridRows);
 
             ViewModel.MoveTo(icon, column, row);
@@ -174,6 +189,25 @@ public sealed partial class DesktopPage : Page
         }
 
         ResetDrag();
+
+        // Одиночный клик по ярлыку запускает приложение. Раньше запуск жил
+        // только на DoubleTapped; жест теперь решается по факту движения,
+        // поэтому путаницы «клик или перенос» нет.
+        if (outcome is DesktopGestureOutcome.Launch)
+        {
+            await ViewModel.LaunchAsync(icon);
+        }
+    }
+
+    /// <summary>Указатель ушёл с хоста без отпускания кнопки — жест отменяем.</summary>
+    private void OnHostPointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_gesture.IsDragging)
+        {
+            _gesture.Cancel();
+            _dragIcon = null;
+            _dragContainer = null;
+        }
     }
 
     private void OnHostPointerCaptureLost(object sender, PointerRoutedEventArgs e)
@@ -181,9 +215,15 @@ public sealed partial class DesktopPage : Page
 
     private void ResetDrag()
     {
+        if (_captured)
+        {
+            _captured = false;
+            IconsHost.ReleasePointerCaptures();
+        }
+
         _dragIcon = null;
         _dragContainer = null;
-        _isDragging = false;
+        _dragBegun = false;
 
         try
         {
@@ -207,7 +247,7 @@ public sealed partial class DesktopPage : Page
 
         foreach (var icon in ViewModel.Icons)
         {
-            if (Core.DesktopShortcutLayout.HitTest(
+            if (DesktopShortcutLayout.HitTest(
                     icon.Column, icon.Row, position.X, position.Y))
             {
                 container = FindContainer(icon);
@@ -218,16 +258,37 @@ public sealed partial class DesktopPage : Page
         return null;
     }
 
-    /// <summary>Контейнер ярлыка в визуальном дереве (для живого перемещения).</summary>
+    /// <summary>
+    /// Контейнер ярлыка в визуальном дереве (для живого перемещения).
+    ///
+    /// Поиск рекурсивный: ItemsControl кладёт элементы внутрь ItemsPresenter,
+    /// поэтому среди прямых детей хоста контейнеров нет. Плоский перебор
+    /// возвращал null, и перетаскивание не начиналось вовсе.
+    /// </summary>
     private FrameworkElement? FindContainer(DesktopIconItem icon)
+        => FindContainerCore(IconsHost, icon, depth: 0);
+
+    private static FrameworkElement? FindContainerCore(
+        Microsoft.UI.Xaml.DependencyObject root, DesktopIconItem icon, int depth)
     {
-        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(IconsHost);
+        // Глубина ограничена: защита от неожиданно глубокого дерева.
+        if (depth > 8)
+        {
+            return null;
+        }
+
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
         for (var i = 0; i < count; i++)
         {
-            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(IconsHost, i);
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
             if (child is FrameworkElement element && ReferenceEquals(element.DataContext, icon))
             {
                 return element;
+            }
+
+            if (FindContainerCore(child, icon, depth + 1) is { } nested)
+            {
+                return nested;
             }
         }
 

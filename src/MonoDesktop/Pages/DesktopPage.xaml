@@ -18,11 +18,11 @@
         Width="240"
         HorizontalAlignment="Left"
         VerticalAlignment="Stretch"
-        Padding="12"
         Background="Transparent"
         PointerPressed="OnHostPointerPressed"
         PointerMoved="OnHostPointerMoved"
         PointerReleased="OnHostPointerReleased"
+        PointerExited="OnHostPointerExited"
         PointerCaptureLost="OnHostPointerCaptureLost"
         ItemsSource="{x:Bind ViewModel.Icons, Mode=OneWay}">
       <ItemsControl.ItemsPanel>
@@ -36,7 +36,6 @@
               Width="100"
               Height="96"
               Background="Transparent"
-              DoubleTapped="OnIconDoubleTapped"
               Canvas.Left="{x:Bind IconLeft, Mode=OneWay}"
               Canvas.Top="{x:Bind IconTop, Mode=OneWay}">
             <Grid.ContextFlyout>
