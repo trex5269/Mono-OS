@@ -19,6 +19,11 @@
         HorizontalAlignment="Left"
         VerticalAlignment="Stretch"
         Padding="12"
+        Background="Transparent"
+        PointerPressed="OnHostPointerPressed"
+        PointerMoved="OnHostPointerMoved"
+        PointerReleased="OnHostPointerReleased"
+        PointerCaptureLost="OnHostPointerCaptureLost"
         ItemsSource="{x:Bind ViewModel.Icons, Mode=OneWay}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
@@ -31,10 +36,6 @@
               Width="100"
               Height="96"
               Background="Transparent"
-              PointerPressed="OnIconPointerPressed"
-              PointerMoved="OnIconPointerMoved"
-              PointerReleased="OnIconPointerReleased"
-              PointerCaptureLost="OnIconPointerCaptureLost"
               DoubleTapped="OnIconDoubleTapped"
               Canvas.Left="{x:Bind IconLeft, Mode=OneWay}"
               Canvas.Top="{x:Bind IconTop, Mode=OneWay}">

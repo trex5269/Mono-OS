@@ -10,12 +10,11 @@ namespace MonoDesktop.Pages;
 
 public sealed partial class DesktopPage : Page
 {
-    private const double CellWidth = 104;
-    private const double CellHeight = 100;
-    private const double CanvasPadding = 12;
-
-    /// <summary>Максимум колонок сетки (совпадает с логикой раскладки в Core).</summary>
-    private const int MaxColumns = 64;
+    // Геометрия и математика перетаскивания — в Core (тестируется без UI):
+    // DesktopShortcutLayout.CellWidth / CellHeight / CanvasPadding / PixelsToCell.
+    private const double CellWidth = Core.DesktopShortcutLayout.CellWidth;
+    private const double CellHeight = Core.DesktopShortcutLayout.CellHeight;
+    private const double CanvasPadding = Core.DesktopShortcutLayout.CanvasPadding;
 
     public DesktopViewModel ViewModel { get; }
 
@@ -74,54 +73,50 @@ public sealed partial class DesktopPage : Page
     private static DesktopIconItem? IconFrom(object sender)
         => (sender as FrameworkElement)?.DataContext as DesktopIconItem;
 
-    // ================== Перемещение ярлыков (pointer) ==================
+    // ================== Перемещение ярлыков (pointer на хосте) ==================
 
-    /// <summary>
-    /// Порог, после которого нажатие считается перетаскиванием, а не кликом.
-    /// Предотвращает случайный запуск приложения при перетаскивании.
-    /// </summary>
-    private const double DragThreshold = 6;
 
     private DesktopIconItem? _dragIcon;
-    private Grid? _dragSource;
+    private FrameworkElement? _dragContainer;
     private Windows.Foundation.Point _dragStartPoint;
+    private Windows.Foundation.Point _iconOrigin;
     private bool _isDragging;
     private Microsoft.UI.Input.InputCursor? _grabCursor;
 
     /// <summary>
-    /// Нажатие: запоминаем точку старта и захватываем указатель. Запуск
-    /// приложения по двойному клику продолжает работать (порог не пройден).
+    /// Нажатие на хосте ярлыков. Обработчик на хосте, а не на элементе шаблона:
+    /// события шаблона DataTemplate не приходили (диагностика показала пустой
+    /// лог), из-за чего перетаскивание не начиналось вовсе. Хост получает
+    /// события всегда, а координаты сразу в системе Canvas.
     /// </summary>
-    private void OnIconPointerPressed(object sender, PointerRoutedEventArgs e)
+    private void OnHostPointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (IconFrom(sender) is not { } icon || sender is not Grid grid)
-        {
-            return;
-        }
-
         var point = e.GetCurrentPoint(IconsHost);
         if (!point.Properties.IsLeftButtonPressed)
         {
             return;
         }
 
+        var icon = FindIconAt(point.Position, out var container);
+        if (icon is null || container is null)
+        {
+            return;
+        }
+
         _dragIcon = icon;
-        _dragSource = grid;
+        _dragContainer = container;
         _dragStartPoint = point.Position;
+        _iconOrigin = new Windows.Foundation.Point(icon.IconLeft, icon.IconTop);
         _isDragging = false;
 
-        // Захват указателя: все перемещения приходят в плитку, даже если
-        // курсор вышел за её пределы — броска «в воздух» не бывает.
-        grid.CapturePointer(e.Pointer);
+        // Захват указателя: перемещения приходят даже за пределами хоста,
+        // поэтому бросок «в воздух» не теряется.
+        IconsHost.CapturePointer(e.Pointer);
     }
 
-    /// <summary>
-    /// Перемещение: после порога плитка следует за курсором (позиция в Canvas),
-    /// остальные ярлыки не сдвигаются — раскладка меняется только при отпускании.
-    /// </summary>
-    private void OnIconPointerMoved(object sender, PointerRoutedEventArgs e)
+    private void OnHostPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (_dragIcon is null || sender is not Grid grid)
+        if (_dragIcon is null || _dragContainer is null)
         {
             return;
         }
@@ -132,14 +127,12 @@ public sealed partial class DesktopPage : Page
 
         if (!_isDragging)
         {
-            if (Math.Abs(dx) < DragThreshold && Math.Abs(dy) < DragThreshold)
+            if (!Core.DesktopShortcutLayout.ExceedsDragThreshold(dx, dy))
             {
                 return;
             }
 
             _isDragging = true;
-
-            // Курсор «перетаскивание» — понятная обратная связь вместо запрета.
             try
             {
                 ProtectedCursor = _grabCursor ??=
@@ -152,68 +145,44 @@ public sealed partial class DesktopPage : Page
             }
         }
 
-        // Живое перемещение: Canvas.Left/Top через свойства элемента.
-        var left = Canvas.GetLeft(grid);
-        var top = Canvas.GetTop(grid);
-        if (double.IsNaN(left))
-        {
-            left = _dragIcon.IconLeft;
-        }
-
-        if (double.IsNaN(top))
-        {
-            top = _dragIcon.IconTop;
-        }
-
-        Canvas.SetLeft(grid, Math.Max(0, left + (position.X - _dragStartPoint.X)));
-        Canvas.SetTop(grid, Math.Max(0, top + (position.Y - _dragStartPoint.Y)));
-
-        // Базовая точка двигается вместе с плиткой (иначе накопление сдвига).
-        _dragStartPoint = position;
+        Canvas.SetLeft(_dragContainer, Math.Max(0, _iconOrigin.X + dx));
+        Canvas.SetTop(_dragContainer, Math.Max(0, _iconOrigin.Y + dy));
     }
 
-    /// <summary>
-    /// Отпускание: если было перетаскивание — фиксируем ячейку и сохраняем;
-    /// если нет — обычный клик (двойной клик обработается отдельно).
-    /// </summary>
-    private void OnIconPointerReleased(object sender, PointerRoutedEventArgs e)
+    private void OnHostPointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (_dragIcon is null || sender is not Grid grid)
+        if (_dragIcon is null)
         {
             return;
         }
 
-        grid.ReleasePointerCapture(e.Pointer);
+        IconsHost.ReleasePointerCapture(e.Pointer);
 
         if (_isDragging)
         {
             var position = e.GetCurrentPoint(IconsHost).Position;
-            var column = (int)Math.Floor((position.X - CanvasPadding - 50 + CellWidth / 2) / CellWidth);
-            var row = (int)Math.Floor((position.Y - CanvasPadding - 48 + CellHeight / 2) / CellHeight);
-
-            column = Math.Clamp(column, 0, MaxColumns - 1);
-            row = Math.Clamp(row, 0, Math.Max(0, ViewModel.GridRows - 1));
-
             var icon = _dragIcon;
-            ResetDrag(grid);
+
+            ResetDrag();
+
+            // Математика ячейки — в Core (проверено тестами).
+            var (column, row) = Core.DesktopShortcutLayout.PixelsToCell(
+                position.X, position.Y, ViewModel.GridRows);
+
             ViewModel.MoveTo(icon, column, row);
             return;
         }
 
-        ResetDrag(grid);
+        ResetDrag();
     }
 
-    private void OnIconPointerCaptureLost(object sender, PointerRoutedEventArgs e)
-    {
-        if (sender is Grid grid)
-        {
-            ResetDrag(grid);
-        }
-    }
+    private void OnHostPointerCaptureLost(object sender, PointerRoutedEventArgs e)
+        => ResetDrag();
 
-    private void ResetDrag(Grid grid)
+    private void ResetDrag()
     {
         _dragIcon = null;
+        _dragContainer = null;
         _isDragging = false;
 
         try
@@ -224,13 +193,44 @@ public sealed partial class DesktopPage : Page
         {
             // Курсор мог быть уже освобождён.
         }
-
-        // Возврат Canvas-координат к модели (после MoveTo они совпадут).
-        if (grid.DataContext is DesktopIconItem icon)
-        {
-            Canvas.SetLeft(grid, icon.IconLeft);
-            Canvas.SetTop(grid, icon.IconTop);
-        }
     }
 
+    /// <summary>
+    /// Ярлык под точкой (в координатах хоста). Прямой перебор модели:
+    /// Canvas-координаты известны из <see cref="DesktopIconItem"/>, поэтому
+    /// попадание вычисляется без обхода визуального дерева.
+    /// </summary>
+    private DesktopIconItem? FindIconAt(
+        Windows.Foundation.Point position, out FrameworkElement? container)
+    {
+        container = null;
+
+        foreach (var icon in ViewModel.Icons)
+        {
+            if (Core.DesktopShortcutLayout.HitTest(
+                    icon.Column, icon.Row, position.X, position.Y))
+            {
+                container = FindContainer(icon);
+                return icon;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Контейнер ярлыка в визуальном дереве (для живого перемещения).</summary>
+    private FrameworkElement? FindContainer(DesktopIconItem icon)
+    {
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(IconsHost);
+        for (var i = 0; i < count; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(IconsHost, i);
+            if (child is FrameworkElement element && ReferenceEquals(element.DataContext, icon))
+            {
+                return element;
+            }
+        }
+
+        return null;
+    }
 }

@@ -6,9 +6,100 @@ using Xunit;
 
 namespace MonoDesktop.Tests;
 
-/// <summary>Раскладка и хранение ярлыков рабочего стола (Stage 9.1).</summary>
+/// <summary>
+/// Раскладка и хранение ярлыков рабочего стола (Stage 9.1) + математика
+/// перетаскивания (Stage 10.2): пиксели → ячейка, порог клика, попадание.
+/// </summary>
 public sealed class DesktopShortcutTests : IDisposable
 {
+    // ================== Геометрия перетаскивания (Stage 10.2) ==================
+
+    /// <summary>Центр ячейки даёт ту же ячейку (обратимость преобразования).</summary>
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(0, 3)]
+    [InlineData(5, 4)]
+    public void Cell_center_maps_back_to_same_cell(int column, int row)
+    {
+        var (left, top) = DesktopShortcutLayout.CellToPixels(column, row);
+
+        var (actualColumn, actualRow) = DesktopShortcutLayout.PixelsToCell(
+            left + 50, top + 48, rows: 10);
+
+        Assert.Equal(column, actualColumn);
+        Assert.Equal(row, actualRow);
+    }
+
+    /// <summary>Бросок рядом с ячейкой фиксируется в этой ячейке (округление).</summary>
+    [Theory]
+    [InlineData(0, 0, 40, 30)]
+    [InlineData(1, 0, 150, 40)]
+    [InlineData(2, 2, 260, 250)]
+    [InlineData(3, 1, 370, 150)]
+    public void Nearby_drop_snaps_to_expected_cell(
+        int expectedColumn, int expectedRow, double x, double y)
+    {
+        var (column, row) = DesktopShortcutLayout.PixelsToCell(x, y, rows: 10);
+
+        Assert.Equal(expectedColumn, column);
+        Assert.Equal(expectedRow, row);
+    }
+
+    /// <summary>Бросок за пределы сетки клампится, а не уходит в минус.</summary>
+    [Theory]
+    [InlineData(-500, -500, 0, 0)]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(99999, 99999, 63, 2)]
+    public void Out_of_bounds_drop_is_clamped(double x, double y, int expectedColumn, int expectedRow)
+    {
+        var (column, row) = DesktopShortcutLayout.PixelsToCell(x, y, rows: 3);
+
+        Assert.Equal(expectedColumn, column);
+        Assert.Equal(expectedRow, row);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Invalid_row_count_falls_back_to_single_row(int rows)
+    {
+        var (_, row) = DesktopShortcutLayout.PixelsToCell(200, 400, rows);
+        Assert.Equal(0, row);
+    }
+
+    [Fact]
+    public void Hit_test_matches_cell_rectangle()
+    {
+        // Ячейка (1,1): left = 12 + 104 = 116, top = 12 + 100 = 112.
+        Assert.True(DesktopShortcutLayout.HitTest(1, 1, 116, 112));
+        Assert.True(DesktopShortcutLayout.HitTest(1, 1, 166, 160));
+        Assert.False(DesktopShortcutLayout.HitTest(1, 1, 100, 112));   // левее
+        Assert.False(DesktopShortcutLayout.HitTest(1, 1, 116, 100));   // выше
+        Assert.False(DesktopShortcutLayout.HitTest(1, 1, 217, 150));   // правее (116+100=216)
+    }
+
+    [Fact]
+    public void Neighbouring_cells_do_not_overlap()
+    {
+        var (left0, _) = DesktopShortcutLayout.CellToPixels(0, 0);
+        var (left1, _) = DesktopShortcutLayout.CellToPixels(1, 0);
+
+        Assert.True(left0 + 100 <= left1);
+    }
+
+    /// <summary>Порог отличает клик (запуск) от перетаскивания.</summary>
+    [Fact]
+    public void Drag_threshold_separates_click_from_drag()
+    {
+        Assert.False(DesktopShortcutLayout.ExceedsDragThreshold(2, 3));
+        Assert.False(DesktopShortcutLayout.ExceedsDragThreshold(-4, 4));
+
+        Assert.True(DesktopShortcutLayout.ExceedsDragThreshold(7, 0));
+        Assert.True(DesktopShortcutLayout.ExceedsDragThreshold(0, -8));
+        Assert.True(DesktopShortcutLayout.ExceedsDragThreshold(6, 6));
+    }
+
     private readonly string _dir = Path.Combine(
         Path.GetTempPath(), "mono_desktop_tests_" + Guid.NewGuid().ToString("N"));
 

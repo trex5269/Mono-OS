@@ -28,6 +28,63 @@ public sealed record DesktopShortcutDto(
 /// </summary>
 public static class DesktopShortcutLayout
 {
+    /// <summary>Ширина ячейки сетки (DIP, совпадает с DesktopPage).</summary>
+    public const double CellWidth = 104;
+
+    /// <summary>Высота ячейки сетки (DIP).</summary>
+    public const double CellHeight = 100;
+
+    /// <summary>Отступ Canvas от края хоста (DIP).</summary>
+    public const double CanvasPadding = 12;
+
+    /// <summary>Максимум колонок (защита от ухода за край при перетаскивании).</summary>
+    public const int MaxColumns = 64;
+
+    /// <summary>
+    /// Пиксельная позиция левого верхнего угла ярлыка в Canvas.
+    /// </summary>
+    public static (double Left, double Top) CellToPixels(int column, int row)
+        => (CanvasPadding + column * CellWidth, CanvasPadding + row * CellHeight);
+
+    /// <summary>
+    /// Координаты указателя (в системе Canvas) → номер ячейки.
+    /// Округление к БЛИЖАЙШЕЙ ячейке по центру плитки: пользователь бросает
+    /// ярлык «примерно туда», и он встаёт ровно, а не в соседнюю клетку.
+    /// Все значения клампятся в допустимый диапазон — за пределы сетки не уйти.
+    /// </summary>
+    /// <param name="x">Координата X указателя (DIP, от левого края хоста).</param>
+    /// <param name="y">Координата Y указателя.</param>
+    /// <param name="rows">Доступное число строк (минимум 1).</param>
+    public static (int Column, int Row) PixelsToCell(double x, double y, int rows)
+    {
+        var safeRows = Math.Max(1, rows);
+
+        // Центр плитки смещён на половину ячейки: (x - padding - halfCell) / cell.
+        var column = (int)Math.Round(
+            (x - CanvasPadding - CellWidth / 2) / CellWidth,
+            MidpointRounding.AwayFromZero);
+
+        var row = (int)Math.Round(
+            (y - CanvasPadding - CellHeight / 2) / CellHeight,
+            MidpointRounding.AwayFromZero);
+
+        return (Math.Clamp(column, 0, MaxColumns - 1), Math.Clamp(row, 0, safeRows - 1));
+    }
+
+    /// <summary>
+    /// Попадает ли точка в прямоугольник ярлыка (для определения «какой
+    /// ярлык схватили»). Плитка занимает 100×96 DIP от своей позиции.
+    /// </summary>
+    public static bool HitTest(int column, int row, double x, double y)
+    {
+        var (left, top) = CellToPixels(column, row);
+        return x >= left && x <= left + 100 && y >= top && y <= top + 96;
+    }
+
+    /// <summary>Начало перетаскивания: сдвиг меньше порога — это клик, не перенос.</summary>
+    public static bool ExceedsDragThreshold(double dx, double dy, double threshold = 6)
+        => Math.Abs(dx) >= threshold || Math.Abs(dy) >= threshold;
+
     /// <summary>Ячейка занята другим ярлыком?</summary>
     public static bool IsOccupied(
         IReadOnlyList<DesktopShortcutDto> shortcuts, int column, int row, string? exceptId = null)
