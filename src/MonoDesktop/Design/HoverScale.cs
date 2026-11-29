@@ -11,11 +11,12 @@ namespace MonoDesktop.Design;
 /// Деликатный hover-масштаб (composition-слой, GPU): PointerEntered → Scale = Factor,
 /// PointerExited → 1.0. Не влияет на layout и hit-test; центр масштабирования —
 /// середина элемента, поэтому «эффект отрыва» не возникает.
+/// Использует единую систему <see cref="Motion"/>: длительность, кривая и
+/// уважение системной настройки «уменьшить движение» общие для всего Mono.
 /// Использование: xmlns:design="using:MonoDesktop.Design" → design:HoverScale.Factor="1.04"
 /// </summary>
 public static class HoverScale
 {
-    private const int DurationMs = 150;
 
     public static readonly DependencyProperty FactorProperty =
         DependencyProperty.RegisterAttached(
@@ -79,18 +80,8 @@ public static class HoverScale
 
     private static void AnimateTo(FrameworkElement element, float targetScale)
     {
-        var visual = ElementCompositionPreview.GetElementVisual(element);
-        var compositor = visual.Compositor;
-
-        var easing = compositor.CreateCubicBezierEasingFunction(
-            new Vector2(0.2f, 0.8f),
-            new Vector2(0.2f, 1.0f));
-
-        var animation = compositor.CreateVector3KeyFrameAnimation();
-        animation.InsertKeyFrame(0f, visual.Scale);
-        animation.InsertKeyFrame(1f, new Vector3(targetScale, targetScale, 1f), easing);
-        animation.Duration = TimeSpan.FromMilliseconds(DurationMs);
-
-        visual.StartAnimation("Scale", animation);
+        // Единая система анимаций: длительность, кривая и уважение
+        // системной настройки «уменьшить движение» — общие для всего Mono.
+        Motion.AnimateHoverScale(element, targetScale);
     }
 }

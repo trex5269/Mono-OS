@@ -33,6 +33,10 @@ public sealed partial class ShellWindow : Window
     public MonoFiles.ViewModels.SwitcherViewModel SwitcherViewModel { get; } =
         App.Services.GetRequiredService<MonoFiles.ViewModels.SwitcherViewModel>();
 
+    /// <summary>ViewModel быстрых настроек и календаря (Stage 9.5).</summary>
+    public ViewModels.QuickSettingsViewModel QuickSettingsViewModel { get; } =
+        App.Services.GetRequiredService<ViewModels.QuickSettingsViewModel>();
+
     private HotkeyRegistration? _hotkey;
     private Platform.SessionEndWatcher? _sessionEndWatcher;
 
@@ -61,6 +65,10 @@ public sealed partial class ShellWindow : Window
         App.Services.GetRequiredService<ThemeService>()
             .Initialize(themeRoot: RootGrid, dispatcherQueue: DispatcherQueue.GetForCurrentThread());
         App.Services.GetRequiredService<MonoSettingsService>().Initialize();
+
+        // Смена темы (в т.ч. живая системная) — мягкий переход содержимого.
+        App.Services.GetRequiredService<ThemeService>().EffectiveThemeChanged += (_, _) =>
+            Design.Motion.AnimateThemeChange(ContentFrame);
 
         // Recovery (Stage 8.3.3/8.3.4): оценка прошлого запуска + владение heartbeat.
         _recovery.Initialize(DispatcherQueue.GetForCurrentThread());
@@ -150,6 +158,10 @@ public sealed partial class ShellWindow : Window
         // Переключатель окон (меню Mono / Alt+Tab после RegisterHotKey).
         WeakReferenceMessenger.Default.Register<ToggleSwitcherMessage>(
             this, (recipient, _) => ((ShellWindow)recipient).ToggleSwitcher());
+
+        // Панель быстрых настроек (Stage 9.5): клик по часам в панели задач.
+        WeakReferenceMessenger.Default.Register<ToggleQuickSettingsMessage>(
+            this, (recipient, _) => ((ShellWindow)recipient).ToggleQuickSettings());
 
         // Встроенные приложения Mono (Stage 9.2): Id → страница оболочки.
         WeakReferenceMessenger.Default.Register<OpenMonoAppMessage>(
@@ -419,17 +431,55 @@ public sealed partial class ShellWindow : Window
 
     private void ShowAppLibrary()
     {
-        AppLibraryOverlay.Visibility = Visibility.Visible;
+        Design.Motion.AnimateOverlay(AppLibraryOverlay, show: true);
         _ = AppLibraryViewModel.LoadAsync();
         _ = AppSearchBox.Focus(FocusState.Programmatic);
     }
 
     private void HideAppLibrary()
     {
-        AppLibraryOverlay.Visibility = Visibility.Collapsed;
+        Design.Motion.AnimateOverlay(AppLibraryOverlay, show: false);
         AppLibraryViewModel.SearchText = string.Empty;
         AppSearchBox.Text = string.Empty;
     }
+
+    // ================== Быстрые настройки (Stage 9.5) ==================
+
+    /// <summary>Открыть/закрыть панель быстрых настроек (клик по часам).</summary>
+    private void ToggleQuickSettings()
+    {
+        if (QuickSettingsOverlay.Visibility == Visibility.Visible)
+        {
+            Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
+            return;
+        }
+
+        // Свежие реальные значения при каждом открытии.
+        QuickSettingsViewModel.Refresh();
+        Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: true);
+    }
+
+    private void OnQuickSettingsBackdropTapped(object sender, TappedRoutedEventArgs e)
+        => Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
+
+    private void OnQuickSettingsPanelTapped(object sender, TappedRoutedEventArgs e)
+        => e.Handled = true;
+
+    private void OnQuickVolumeChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+        => QuickSettingsViewModel.ApplyVolume((int)e.NewValue);
+
+    private void OnQuickSettingClick(object sender, RoutedEventArgs e)
+        => QuickSettingsViewModel.ActivateCommand.Execute(
+            (sender as FrameworkElement)?.DataContext as Core.QuickSettingItem);
+
+    private void OnCalendarPreviousClick(object sender, RoutedEventArgs e)
+        => QuickSettingsViewModel.PreviousMonthCommand.Execute(null);
+
+    private void OnCalendarNextClick(object sender, RoutedEventArgs e)
+        => QuickSettingsViewModel.NextMonthCommand.Execute(null);
+
+    private void OnCalendarCurrentClick(object sender, RoutedEventArgs e)
+        => QuickSettingsViewModel.GoToCurrentMonthCommand.Execute(null);
 
     private void OnAppLibraryBackdropTapped(object sender, TappedRoutedEventArgs e)
         => HideAppLibrary();
@@ -597,13 +647,13 @@ public sealed partial class ShellWindow : Window
     private void ShowSwitcher()
     {
         SwitcherViewModel.Refresh();
-        SwitcherOverlay.Visibility = Visibility.Visible;
+        Design.Motion.AnimateOverlay(SwitcherOverlay, show: true);
         SwitcherGrid.SelectedIndex = IndexOfForeground();
         _ = SwitcherGrid.Focus(FocusState.Programmatic);
     }
 
     private void HideSwitcher()
-        => SwitcherOverlay.Visibility = Visibility.Collapsed;
+        => Design.Motion.AnimateOverlay(SwitcherOverlay, show: false);
 
     private void OnSwitcherBackdropTapped(object sender, TappedRoutedEventArgs e)
         => HideSwitcher();

@@ -141,6 +141,9 @@ public partial class App : Application
         services.AddSingleton<MonoFiles.ViewModels.NotesViewModel>();
         services.AddSingleton<MonoFiles.ViewModels.BrowserViewModel>();
 
+        // Системные панели (Stage 9.5)
+        services.AddSingleton<QuickSettingsViewModel>();
+
         return services.BuildServiceProvider();
     }
 

@@ -277,19 +277,29 @@
               VerticalAlignment="Center"/>
           <controls:MonoSwitch IsOn="{x:Bind ViewModel.IsDarkTheme, Mode=TwoWay}"/>
         </StackPanel>
-        <StackPanel Spacing="2">
-          <TextBlock
-              Text="{x:Bind ViewModel.CurrentTime, Mode=OneWay}"
-              FontSize="15" FontWeight="SemiBold"
-              FontFamily="{StaticResource MonoFont}"
-              Foreground="{ThemeResource MonoText1Brush}"
-              HorizontalAlignment="Right"/>
-          <TextBlock
-              Text="{x:Bind ViewModel.CurrentDate, Mode=OneWay}"
-              Style="{StaticResource MonoCaption}"
-              FontSize="11"
-              HorizontalAlignment="Right"/>
-        </StackPanel>
+        <Button
+            UseSystemFocusVisuals="False"
+            Background="Transparent"
+            BorderThickness="0"
+            Padding="8,4"
+            CornerRadius="{StaticResource MonoRadiusS}"
+            AutomationProperties.Name="Часы и календарь"
+            ToolTipService.ToolTip="Быстрые настройки и календарь"
+            Click="OnClockClick">
+          <StackPanel Spacing="2">
+            <TextBlock
+                Text="{x:Bind ViewModel.CurrentTime, Mode=OneWay}"
+                FontSize="15" FontWeight="SemiBold"
+                FontFamily="{StaticResource MonoFont}"
+                Foreground="{ThemeResource MonoText1Brush}"
+                HorizontalAlignment="Right"/>
+            <TextBlock
+                Text="{x:Bind ViewModel.CurrentDate, Mode=OneWay}"
+                Style="{StaticResource MonoCaption}"
+                FontSize="11"
+                HorizontalAlignment="Right"/>
+          </StackPanel>
+        </Button>
       </StackPanel>
     </Grid>
   </Border>

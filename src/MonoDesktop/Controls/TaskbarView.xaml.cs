@@ -69,6 +69,11 @@ public sealed partial class TaskbarView : UserControl
         => WeakReferenceMessenger.Default
             .Send(new MonoDesktop.Messages.ShowDesktopMessage());
 
+    /// <summary>Часы/дата → панель быстрых настроек и календаря (Stage 9.5).</summary>
+    private void OnClockClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default
+            .Send(new MonoDesktop.Messages.ToggleQuickSettingsMessage());
+
     /// <summary>
     /// Показ только применимых пунктов меню чипа (вместо Visibility-биндингов:
     /// x:Bind в ContextFlyout MenuFlyout вызывал WMC9999-краш компилятора).
