@@ -144,6 +144,9 @@ public partial class App : Application
         // Системные панели (Stage 9.5)
         services.AddSingleton<QuickSettingsViewModel>();
 
+        // Сессия встроенных приложений: док/свитчер/шапка (Stage 10.1)
+        services.AddSingleton<Core.MonoAppSession>();
+
         return services.BuildServiceProvider();
     }
 

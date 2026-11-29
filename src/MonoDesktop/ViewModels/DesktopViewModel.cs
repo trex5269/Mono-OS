@@ -18,22 +18,58 @@ namespace MonoDesktop.ViewModels;
 /// <summary>Плитка ярлыка рабочего стола с готовыми ImageSource/Visibility для x:Bind.</summary>
 public sealed partial class DesktopIconItem : ObservableObject
 {
+    private int _column;
+    private int _row;
+
     public DesktopShortcutDto Shortcut { get; }
 
     public DesktopIconItem(DesktopShortcutDto shortcut)
     {
         Shortcut = shortcut;
+        _column = shortcut.Column;
+        _row = shortcut.Row;
         Icon = LoadIcon(shortcut);
     }
 
     public string Id => Shortcut.Id;
     public string Name => Shortcut.Name;
-    public int Column => Shortcut.Column;
-    public int Row => Shortcut.Row;
+
+    /// <summary>Текущая колонка (меняется во время перетаскивания).</summary>
+    public int Column
+    {
+        get => _column;
+        private set
+        {
+            if (SetProperty(ref _column, value))
+            {
+                OnPropertyChanged(nameof(IconLeft));
+            }
+        }
+    }
+
+    /// <summary>Текущая строка (меняется во время перетаскивания).</summary>
+    public int Row
+    {
+        get => _row;
+        private set
+        {
+            if (SetProperty(ref _row, value))
+            {
+                OnPropertyChanged(nameof(IconTop));
+            }
+        }
+    }
+
+    /// <summary>Сдвинуть плитку на время перетаскивания (без записи на диск).</summary>
+    public void MovePreviewTo(int column, int row)
+    {
+        Column = column;
+        Row = row;
+    }
 
     /// <summary>Пиксельная позиция в Canvas (ячейка 104×100 + отступ 12).</summary>
-    public double IconLeft => 12 + Shortcut.Column * 104.0;
-    public double IconTop => 12 + Shortcut.Row * 100.0;
+    public double IconLeft => 12 + Column * 104.0;
+    public double IconTop => 12 + Row * 100.0;
 
     /// <summary>Иконка приложения (PNG из кэша); null — fallback.</summary>
     public ImageSource? Icon { get; }

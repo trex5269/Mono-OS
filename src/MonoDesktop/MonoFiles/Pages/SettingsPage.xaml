@@ -7,8 +7,27 @@
   <ScrollViewer Padding="24">
     <StackPanel Spacing="20" MaxWidth="640" HorizontalAlignment="Left">
 
-      <TextBlock Text="Настройки" Style="{StaticResource MonoTitleL}"
-                 Foreground="{ThemeResource MonoText1Brush}"/>
+      <Grid ColumnSpacing="12">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="Настройки" Style="{StaticResource MonoTitleL}"
+                   Foreground="{ThemeResource MonoText1Brush}"
+                   VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Click="OnDesktopClick" Padding="14,6"
+                AutomationProperties.Name="На рабочий стол"
+                ToolTipService.ToolTip="Вернуться на рабочий стол (Esc)">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                       Foreground="{ThemeResource MonoText1Brush}"
+                       VerticalAlignment="Center"/>
+            <TextBlock Text="На рабочий стол" FontSize="12"
+                       Foreground="{ThemeResource MonoText1Brush}"
+                       VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Grid>
 
       <!-- Тема -->
       <Border Style="{StaticResource MonoCardBase}" Padding="24,20">

@@ -74,6 +74,24 @@ public sealed partial class BrowserPage : Page
     {
         ViewModel.NavigationRequested -= OnNavigationRequested;
         ViewModel.CommandRequested -= OnCommandRequested;
+
+        // Закрытие приложения/вкладки не должно оставлять живой WebView2:
+        // освобождаем контрол и его CoreWebView2 (память, сеть, процессы).
+        try
+        {
+            if (Browser.CoreWebView2 is not null)
+            {
+                Browser.CoreWebView2.SourceChanged -= OnWebSourceChanged;
+                Browser.CoreWebView2.Stop();
+                Browser.Close();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log($"dispose failed: {ex.Message}");
+        }
+
+        _webReady = false;
     }
 
     /// <summary>

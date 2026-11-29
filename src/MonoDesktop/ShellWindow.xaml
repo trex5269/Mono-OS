@@ -84,6 +84,20 @@
                       <Border
                           Width="40" Height="40"
                           CornerRadius="{StaticResource MonoRadiusS}"
+                          Background="{ThemeResource MonoSurface3Brush}"
+                          BorderBrush="{ThemeResource MonoHairline1Brush}"
+                          BorderThickness="1"
+                          Visibility="{x:Bind GlyphVisibility, Mode=OneWay}">
+                        <TextBlock
+                            Text="{x:Bind Glyph}"
+                            FontFamily="Segoe MDL2 Assets"
+                            FontSize="18"
+                            Foreground="{ThemeResource MonoText1Brush}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <Border
+                          Width="40" Height="40"
+                          CornerRadius="{StaticResource MonoRadiusS}"
                           Background="{ThemeResource MonoAccentBrush}"
                           Visibility="{x:Bind FallbackVisibility, Mode=OneWay}">
                         <TextBlock
@@ -105,6 +119,11 @@
               </DataTemplate>
             </GridView.ItemTemplate>
           </GridView>
+          <TextBlock
+              Text="Нет открытых окон и приложений"
+              Style="{StaticResource MonoCaption}"
+              HorizontalAlignment="Center"
+              Visibility="{x:Bind SwitcherViewModel.IsEmpty, Mode=OneWay}"/>
         </StackPanel>
       </Border>
     </Grid>

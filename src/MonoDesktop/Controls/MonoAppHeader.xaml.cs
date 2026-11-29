@@ -1,0 +1,83 @@
+using System;
+using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using MonoDesktop.Core;
+using MonoDesktop.Messages;
+namespace MonoDesktop.Controls;
+
+/// <summary>
+/// Единая шапка встроенного приложения Mono (Stage 10.1): название, кнопка
+/// «Домой», свернуть, развернуть/восстановить, закрыть. Все действия реальные:
+///  · «Домой»  — возврат на рабочий стол (Esc делает то же);
+///  · свернуть — оболочка уходит в свёрнутое окно (Win32 Minimize);
+///  · развернуть — переключение fullscreen/окно;
+///  · закрыть  — приложение закрывается, оболочка возвращается на рабочий стол.
+///
+/// Заголовок и состояние кнопок приходят из <see cref="MonoAppSession"/>, поэтому
+/// шапка не дублирует логику навигации — только отправляет запросы.
+/// </summary>
+public sealed partial class MonoAppHeader : UserControl
+{
+    private MonoAppSession? _session;
+    private string? _appId;
+
+    public MonoAppHeader()
+    {
+        InitializeComponent();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    /// <summary>Id приложения, которому принадлежит шапка (задаётся в XAML).</summary>
+    public string AppId { get; set; } = string.Empty;
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        _appId = string.IsNullOrWhiteSpace(AppId)
+            ? MonoAppCatalog.Find(AppId)?.Id ?? AppId
+            : AppId;
+
+        _session = App.Services.GetService<MonoAppSession>();
+        if (_session is not null)
+        {
+            _session.Changed += OnSessionChanged;
+        }
+
+        UpdateTitle();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_session is not null)
+        {
+            _session.Changed -= OnSessionChanged;
+        }
+    }
+
+    private void OnSessionChanged(object? sender, EventArgs e) => UpdateTitle();
+
+    private void UpdateTitle()
+    {
+        var app = MonoAppCatalog.Find(_appId);
+        TitleText.Text = app?.Name ?? "Mono";
+        GlyphText.Text = app?.Glyph ?? string.Empty;
+    }
+
+    /// <summary>«Домой»: закрыть приложение и вернуться на рабочий стол.</summary>
+    private void OnHomeClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default.Send(new ShowDesktopMessage());
+
+    /// <summary>Свернуть оболочку (реальное сворачивание окна Windows).</summary>
+    private void OnMinimizeClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default.Send(new WindowMinimizeRequest());
+
+    /// <summary>Развернуть/восстановить оболочку.</summary>
+    private void OnMaximizeClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default.Send(new WindowToggleMaximizeRequest());
+
+    /// <summary>Закрыть приложение (вернуться на рабочий стол; ресурсы освобождаются страницей).</summary>
+    private void OnCloseClick(object sender, RoutedEventArgs e)
+        => WeakReferenceMessenger.Default.Send(new CloseMonoAppMessage(_appId));
+}

@@ -2,10 +2,19 @@
     x:Class="MonoDesktop.MonoFiles.Pages.NotesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:MonoDesktop.Controls"
     xmlns:vm="using:MonoDesktop.MonoFiles.ViewModels"
     Background="{ThemeResource MonoBg2Brush}">
 
-  <Grid Padding="24" ColumnSpacing="20">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <controls:MonoAppHeader Grid.Row="0" AppId="mono.notes"/>
+
+    <Grid Grid.Row="1" Padding="24" ColumnSpacing="20">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="320"/>
       <ColumnDefinition Width="*" MinWidth="360"/>
@@ -129,5 +138,6 @@
         </StackPanel>
       </Grid>
     </Border>
+    </Grid>
   </Grid>
 </Page>

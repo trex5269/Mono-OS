@@ -4,22 +4,49 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MonoDesktop.Core;
-
 namespace MonoDesktop.MonoFiles.ViewModels;
 
 /// <summary>Элемент вкладки для UI (без функций в DataTemplate).</summary>
-public sealed class BrowserTabItem
+public sealed class BrowserTabItem : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
+    private string _title = "Новая вкладка";
+    private bool _isActive;
+
     public BrowserTabItem(BrowserTabState state)
     {
         State = state;
+        _title = state.DisplayTitle;
     }
 
     public BrowserTabState State { get; }
 
     public string Id => State.Id;
 
-    public string Title => State.DisplayTitle;
+    /// <summary>Заголовок вкладки (обновляется без пересоздания элемента).</summary>
+    public string Title
+    {
+        get => _title;
+        set => SetProperty(ref _title, value);
+    }
+
+    /// <summary>Вкладка активна — UI подсвечивает её.</summary>
+    public bool IsActive
+    {
+        get => _isActive;
+        set
+        {
+            if (SetProperty(ref _isActive, value))
+            {
+                OnPropertyChanged(nameof(ActiveOpacity));
+            }
+        }
+    }
+
+    /// <summary>Активная вкладка визуально выделена (без конвертеров).</summary>
+    public double ActiveOpacity => IsActive ? 1.0 : 0.62;
+
+    public Microsoft.UI.Xaml.Visibility CloseVisibility
+        => Microsoft.UI.Xaml.Visibility.Visible;
 }
 
 /// <summary>
@@ -355,10 +382,41 @@ public partial class BrowserViewModel : ObservableObject
 
     private void SyncTabs()
     {
-        Tabs.Clear();
-        foreach (var tab in TabSet.Tabs)
+        // Точечная синхронизация вместо Clear/Add: полная пересборка коллекции
+        // пересоздавала визуальное дерево вкладок на КАЖДУЮ навигацию —
+        // отсюда подтормаживания и мигание полосы вкладок.
+        var desired = TabSet.Tabs.ToList();
+
+        // Удаляем элементы, которых больше нет (с конца — безопасно для индексов).
+        for (var i = Tabs.Count - 1; i >= 0; i--)
         {
-            Tabs.Add(new BrowserTabItem(tab));
+            if (!desired.Any(t => t.Id == Tabs[i].Id))
+            {
+                Tabs.RemoveAt(i);
+            }
+        }
+
+        // Добавляем новые и обновляем существующие по порядку.
+        for (var i = 0; i < desired.Count; i++)
+        {
+            var state = desired[i];
+            var existing = Tabs.FirstOrDefault(t => t.Id == state.Id);
+
+            if (existing is null)
+            {
+                Tabs.Insert(Math.Min(i, Tabs.Count), new BrowserTabItem(state));
+            }
+            else
+            {
+                existing.Title = state.DisplayTitle;
+            }
+        }
+
+        // Активная вкладка — единственная с полной непрозрачностью.
+        foreach (var tab in Tabs)
+        {
+            tab.IsActive = string.Equals(
+                tab.State.Id, TabSet.Active.Id, StringComparison.Ordinal);
         }
 
         OnPropertyChanged(nameof(ActiveTab));

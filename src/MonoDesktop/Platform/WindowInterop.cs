@@ -162,6 +162,14 @@ public static class WindowInterop
     public static bool IsMinimized(IntPtr hWnd)
         => IsIconic(hWnd);
 
+    /// <summary>Окно развёрнуто (WS_MAXIMIZE).</summary>
+    public static bool IsMaximized(IntPtr hWnd)
+    {
+        const int GWL_STYLE = -16;
+        const long WS_MAXIMIZE = 0x01000000;
+        return (GetWindowLong(hWnd, GWL_STYLE) & WS_MAXIMIZE) != 0;
+    }
+
     // ================== Win32 ==================
 
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);

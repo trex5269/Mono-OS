@@ -195,10 +195,7 @@ public partial class QuickSettingsViewModel : ObservableObject
                 break;
 
             case QuickSettingsBuilder.LanguageId:
-                var layout = LanguageText;
-                StatusText = string.IsNullOrWhiteSpace(layout)
-                    ? "Раскладка недоступна."
-                    : $"Текущая раскладка: {layout}";
+                SwitchLanguage();
                 break;
 
             case QuickSettingsBuilder.ThemeId:
@@ -240,6 +237,60 @@ public partial class QuickSettingsViewModel : ObservableObject
         foreach (var day in CalendarLogic.BuildMonth(_calendarMonth, today))
         {
             CalendarDays.Add(day);
+        }
+    }
+
+    /// <summary>
+    /// Реальное переключение раскладки активного окна: Windows получает
+    /// WM_INPUTLANGCHANGEREQUEST и меняет язык штатно. Если системная операция
+    /// не удалась — пользователь видит честный статус, а не «фиктивную» смену.
+    /// </summary>
+    private void SwitchLanguage()
+    {
+        try
+        {
+            var layouts = Platform.KeyboardLayoutInterop.GetInstalledLayouts();
+            if (layouts.Count < 2)
+            {
+                StatusText = layouts.Count == 0
+                    ? "Не удалось получить список раскладок Windows."
+                    : "В системе установлена только одна раскладка.";
+                RefreshItemsOnly();
+                return;
+            }
+
+            var current = Platform.KeyboardLayoutInterop.GetForegroundLayout();
+            var next = Platform.KeyboardLayoutInterop.GetNextLayout(current);
+
+            if (next is null)
+            {
+                StatusText = "Нет доступной раскладки для переключения.";
+                return;
+            }
+
+            var requested = Platform.KeyboardLayoutInterop.Activate(next.Value);
+
+            // Небольшая пауза не нужна: WM_INPUTLANGCHANGEREQUEST обрабатывается
+            // синхронно в целевом окне, но перечитываем состояние после запроса.
+            var actual = Platform.KeyboardLayoutInterop.GetForegroundLayout();
+            RefreshItemsOnly();
+
+            if (!requested)
+            {
+                StatusText = "Windows отклонила переключение раскладки.";
+                return;
+            }
+
+            var actualTag = Core.TrayIndicators.FormatLanguageTag(actual);
+            var nextTag = Core.TrayIndicators.FormatLanguageTag(next.Value);
+
+            StatusText = actualTag == nextTag
+                ? $"Раскладка: {actualTag}"
+                : $"Запрос отправлен. Раскладка: {(string.IsNullOrEmpty(actualTag) ? "—" : actualTag)}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Ошибка переключения раскладки: {ex.Message}";
         }
     }
 

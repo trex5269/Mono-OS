@@ -9,16 +9,16 @@
   <!-- Рабочая область: прозрачная, фон окна (обои) виден сквозь Frame -->
   <Grid SizeChanged="OnRootSizeChanged">
 
-    <!-- Зона ярлыков: сетка сверху вниз, как в Windows -->
+    <!-- Зона ярлыков: сетка сверху вниз, как в Windows.
+         Перемещение — прямым управлением указателем: Canvas в ItemsControl
+         не имеет собственного размера, поэтому WinUI Drag&Drop не находил
+         область приёма и показывал «запрет». -->
     <ItemsControl
         x:Name="IconsHost"
         Width="240"
         HorizontalAlignment="Left"
         VerticalAlignment="Stretch"
         Padding="12"
-        AllowDrop="True"
-        DragOver="OnIconDragOver"
-        Drop="OnIconDrop"
         ItemsSource="{x:Bind ViewModel.Icons, Mode=OneWay}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
@@ -30,8 +30,11 @@
           <Grid
               Width="100"
               Height="96"
-              CanDrag="True"
-              DragStarting="OnIconDragStarting"
+              Background="Transparent"
+              PointerPressed="OnIconPointerPressed"
+              PointerMoved="OnIconPointerMoved"
+              PointerReleased="OnIconPointerReleased"
+              PointerCaptureLost="OnIconPointerCaptureLost"
               DoubleTapped="OnIconDoubleTapped"
               Canvas.Left="{x:Bind IconLeft, Mode=OneWay}"
               Canvas.Top="{x:Bind IconTop, Mode=OneWay}">

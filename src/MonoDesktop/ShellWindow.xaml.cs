@@ -37,6 +37,10 @@ public sealed partial class ShellWindow : Window
     public ViewModels.QuickSettingsViewModel QuickSettingsViewModel { get; } =
         App.Services.GetRequiredService<ViewModels.QuickSettingsViewModel>();
 
+    /// <summary>Сессия встроенных приложений: док и свитчер видят открытые приложения (Stage 10.1).</summary>
+    private Core.MonoAppSession MonoAppSession { get; } =
+        App.Services.GetRequiredService<Core.MonoAppSession>();
+
     private HotkeyRegistration? _hotkey;
     private Platform.SessionEndWatcher? _sessionEndWatcher;
 
@@ -163,6 +167,14 @@ public sealed partial class ShellWindow : Window
         WeakReferenceMessenger.Default.Register<ToggleQuickSettingsMessage>(
             this, (recipient, _) => ((ShellWindow)recipient).ToggleQuickSettings());
 
+        // Управление окном из шапки приложения (Stage 10.1): реальные действия.
+        WeakReferenceMessenger.Default.Register<WindowMinimizeRequest>(
+            this, (recipient, _) => ((ShellWindow)recipient).MinimizeWindow());
+        WeakReferenceMessenger.Default.Register<WindowToggleMaximizeRequest>(
+            this, (recipient, _) => ((ShellWindow)recipient).ToggleMaximizeWindow());
+        WeakReferenceMessenger.Default.Register<CloseMonoAppMessage>(
+            this, (recipient, message) => ((ShellWindow)recipient).CloseMonoApp(message.AppId));
+
         // Встроенные приложения Mono (Stage 9.2): Id → страница оболочки.
         WeakReferenceMessenger.Default.Register<OpenMonoAppMessage>(
             this, (recipient, message) =>
@@ -223,6 +235,54 @@ public sealed partial class ShellWindow : Window
             page == typeof(MonoFiles.Pages.MonoFilesPage) ? MonoPage.Files
             : page == typeof(MonoFiles.Pages.SettingsPage) ? MonoPage.Settings
             : MonoPage.Desktop);
+
+        // Сессия встроенных приложений (Stage 10.1): док и свитчер видят,
+        // какое приложение открыто, а какое — активно.
+        UpdateAppSessionFromPage(page);
+    }
+
+    /// <summary>Сопоставление страницы и Id приложения Mono (null — не приложение).</summary>
+    private static string? AppIdFromPage(Type? page)
+    {
+        if (page == typeof(MonoFiles.Pages.CalculatorPage))
+        {
+            return MonoAppCatalog.CalculatorId;
+        }
+
+        if (page == typeof(MonoFiles.Pages.NotesPage))
+        {
+            return MonoAppCatalog.NotesId;
+        }
+
+        if (page == typeof(MonoFiles.Pages.BrowserPage))
+        {
+            return MonoAppCatalog.BrowserId;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Обновляет сессию приложений по текущей странице. Возврат на рабочий
+    /// стол (DesktopPage) означает «все приложения закрыты»; Файлы/Настройки —
+    /// активного приложения нет, но открытые приложения остаются в доке.
+    /// </summary>
+    private void UpdateAppSessionFromPage(Type? page)
+    {
+        var appId = AppIdFromPage(page);
+
+        if (appId is not null)
+        {
+            MonoAppSession.Activate(appId);
+        }
+        else if (page == typeof(DesktopPage))
+        {
+            MonoAppSession.CloseAll();
+        }
+        else
+        {
+            MonoAppSession.Activate(null);
+        }
     }
 
     // ================== Диалоги восстановления (Stage 8.3.4) ==================
@@ -392,7 +452,7 @@ public sealed partial class ShellWindow : Window
         }
         else if (e.Key == Windows.System.VirtualKey.Escape)
         {
-            // Esc: свитчер → лаунчер → Mono Files (возврат на рабочий стол).
+            // Esc: свитчер → лаунчер → быстрые настройки → любая страница → стол.
             if (SwitcherOverlay.Visibility == Visibility.Visible)
             {
                 HideSwitcher();
@@ -407,7 +467,17 @@ public sealed partial class ShellWindow : Window
                 return;
             }
 
-            if (ContentFrame.CurrentSourcePageType == typeof(MonoFiles.Pages.MonoFilesPage))
+            if (QuickSettingsOverlay.Visibility == Visibility.Visible)
+            {
+                Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
+                e.Handled = true;
+                return;
+            }
+
+            // Любая не-десктопная страница (Файлы, Настройки, встроенные
+            // приложения) закрывается на рабочий стол — ни одного «тупика».
+            if (ContentFrame.CurrentSourcePageType is { } current
+                && current != typeof(DesktopPage))
             {
                 GoToDesktop();
                 e.Handled = true;
@@ -595,6 +665,58 @@ public sealed partial class ShellWindow : Window
             MonoAppCatalog.BrowserId => typeof(MonoFiles.Pages.BrowserPage),
             _ => null,
         };
+
+    // ================== Управление окном (Stage 10.1) ==================
+
+    /// <summary>Закрыть встроенное приложение: страница освобождает ресурсы, возврат на стол.</summary>
+    private void CloseMonoApp(string appId)
+    {
+        if (!string.IsNullOrWhiteSpace(appId))
+        {
+            MonoAppSession.Close(appId);
+        }
+
+        // Возврат на рабочий стол: страница выгружается, Unloaded освобождает ресурсы
+        // (браузер закрывает WebView2, Notes дописывает текст).
+        GoToDesktop();
+    }
+
+    /// <summary>
+    /// Свернуть окно оболочки. Используется Win32-сворачивание настоящего окна,
+    /// а не скрытие содержимого: пользователь может восстановить его из панели
+    /// задач Windows.
+    /// </summary>
+    private void MinimizeWindow()
+    {
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        Platform.WindowInterop.Minimize(hwnd);
+    }
+
+    /// <summary>
+    /// Развернуть/восстановить окно оболочки. Учитывает полноэкранный режим:
+    /// в полноэкране переключает в оконный и обратно.
+    /// </summary>
+    private void ToggleMaximizeWindow()
+    {
+        if (IsFullScreen)
+        {
+            ExitFullScreen();
+            WeakReferenceMessenger.Default.Send(new FullScreenChangedMessage(IsFullScreen));
+            _session.UpdateFullScreen(IsFullScreen);
+            return;
+        }
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+
+        if (Platform.WindowInterop.IsMaximized(hwnd))
+        {
+            Platform.WindowInterop.Restore(hwnd);
+        }
+        else
+        {
+            Platform.WindowInterop.Maximize(hwnd);
+        }
+    }
 
     /// <summary>Переключает полноэкранный/оконный режим и уведомляет панель задач.</summary>
     private void ToggleFullScreen()
