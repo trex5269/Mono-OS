@@ -17,8 +17,11 @@
     <!-- Обои Aura: фон всего окна и приёмник мягких теней -->
     <controls:WallpaperView x:Name="Wallpaper" Grid.Row="0" Grid.RowSpan="2"/>
 
-    <!-- Рабочая область (страницы навигации) -->
-    <Frame x:Name="ContentFrame" Grid.Row="0">
+    <!-- Рабочая область (страницы навигации).
+         CacheSize=0: страницы НЕ кэшируются. Кэш держал закрытые экземпляры
+         живыми — браузер с WebView2 продолжал занимать память и сеть после
+         «закрытия» приложения. Каждое открытие создаёт свежую страницу. -->
+    <Frame x:Name="ContentFrame" Grid.Row="0" CacheSize="0">
       <Frame.ContentTransitions>
         <TransitionCollection>
           <NavigationThemeTransition>
