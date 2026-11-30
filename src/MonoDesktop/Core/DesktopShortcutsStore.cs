@@ -41,6 +41,18 @@ public static class DesktopShortcutLayout
     public const int MaxColumns = 64;
 
     /// <summary>
+    /// Колонок в зоне ярлыков по умолчанию: хост в DesktopPage имеет ширину
+    /// 240 DIP, ячейка 104 DIP → ровно две колонки всегда, независимо от
+    /// разрешения и DPI (DIP уже масштабированы системой).
+    ///
+    /// Первопричина дефекта «ярлык уезжает за пределы стола»: ограничение
+    /// стояло на <see cref="MaxColumns"/> минус один (63) — колонка заведомо
+    /// больше видимой. Бросок правее хоста сохранял ярлык в невидимой
+    /// колонке, и вернуть его мышью было невозможно.
+    /// </summary>
+    public const int DefaultColumns = 2;
+
+    /// <summary>
     /// Пиксельная позиция левого верхнего угла ярлыка в Canvas.
     /// </summary>
     public static (double Left, double Top) CellToPixels(int column, int row)
@@ -55,9 +67,16 @@ public static class DesktopShortcutLayout
     /// <param name="x">Координата X указателя (DIP, от левого края хоста).</param>
     /// <param name="y">Координата Y указателя.</param>
     /// <param name="rows">Доступное число строк (минимум 1).</param>
-    public static (int Column, int Row) PixelsToCell(double x, double y, int rows)
+    /// <param name="columns">
+    /// Доступное число колонок (минимум 1). По умолчанию — видимая ширина
+    /// зоны ярлыков, а не технический максимум: бросок за хост не создаёт
+    /// невидимую колонку.
+    /// </param>
+    public static (int Column, int Row) PixelsToCell(
+        double x, double y, int rows, int columns = DefaultColumns)
     {
         var safeRows = Math.Max(1, rows);
+        var safeColumns = Math.Clamp(columns, 1, MaxColumns);
 
         // Центр плитки смещён на половину ячейки: (x - padding - halfCell) / cell.
         var column = (int)Math.Round(
@@ -68,7 +87,7 @@ public static class DesktopShortcutLayout
             (y - CanvasPadding - CellHeight / 2) / CellHeight,
             MidpointRounding.AwayFromZero);
 
-        return (Math.Clamp(column, 0, MaxColumns - 1), Math.Clamp(row, 0, safeRows - 1));
+        return (Math.Clamp(column, 0, safeColumns - 1), Math.Clamp(row, 0, safeRows - 1));
     }
 
     /// <summary>
@@ -94,13 +113,31 @@ public static class DesktopShortcutLayout
 
     /// <summary>
     /// Свободная ячейка: сверху вниз, затем вправо (как в Windows).
+    ///
+    /// Сначала перебираются ТОЛЬКО видимые колонки. Если они заполнены
+    /// (ярлыков больше, чем помещается), поиск продолжается в резервных
+    /// колонках: разместить ярлык вне видимой зоны лучше, чем потерять его.
     /// </summary>
     public static (int Column, int Row) FirstFreeCell(
-        IReadOnlyList<DesktopShortcutDto> shortcuts, int rows)
+        IReadOnlyList<DesktopShortcutDto> shortcuts, int rows, int columns = DefaultColumns)
     {
         var safeRows = Math.Max(1, rows);
+        var visibleColumns = Math.Clamp(columns, 1, MaxColumns);
 
-        for (var column = 0; column < 64; column++)
+        // 1. Видимая зона.
+        for (var column = 0; column < visibleColumns; column++)
+        {
+            for (var row = 0; row < safeRows; row++)
+            {
+                if (!IsOccupied(shortcuts, column, row))
+                {
+                    return (column, row);
+                }
+            }
+        }
+
+        // 2. Видимая зона заполнена — резервные колонки (данные не теряются).
+        for (var column = visibleColumns; column < MaxColumns; column++)
         {
             for (var row = 0; row < safeRows; row++)
             {
@@ -116,13 +153,16 @@ public static class DesktopShortcutLayout
 
     /// <summary>
     /// Перемещение ярлыка в ячейку. Если ячейка занята другим — обмен местами
-    /// (никаких «исчезновений» ярлыков).
+    /// (никаких «исчезновений» ярлыков). Координаты клампятся в видимую зону:
+    /// бросить ярлык в невидимую колонку нельзя.
     /// </summary>
     public static IReadOnlyList<DesktopShortcutDto> Move(
         IReadOnlyList<DesktopShortcutDto> shortcuts,
         string id,
         int column,
-        int row)
+        int row,
+        int rows = 0,
+        int columns = DefaultColumns)
     {
         var moving = shortcuts.FirstOrDefault(s =>
             string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
@@ -131,8 +171,14 @@ public static class DesktopShortcutLayout
             return shortcuts;
         }
 
+        // Ограничение видимой зоной (Stage 12.2). rows <= 0 — без ограничения
+        // по строкам (вызывающий, не знающий раскладку, не ломает жест).
+        var safeColumns = Math.Clamp(columns, 1, MaxColumns);
+        var targetColumn = Math.Clamp(column, 0, safeColumns - 1);
+        var targetRow = rows > 0 ? Math.Clamp(row, 0, rows - 1) : Math.Max(0, row);
+
         var occupant = shortcuts.FirstOrDefault(s =>
-            s.Column == column && s.Row == row &&
+            s.Column == targetColumn && s.Row == targetRow &&
             !string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase));
 
         var result = new List<DesktopShortcutDto>(shortcuts.Count);
@@ -140,7 +186,7 @@ public static class DesktopShortcutLayout
         {
             if (string.Equals(shortcut.Id, moving.Id, StringComparison.OrdinalIgnoreCase))
             {
-                result.Add(shortcut with { Column = Math.Max(0, column), Row = Math.Max(0, row) });
+                result.Add(shortcut with { Column = targetColumn, Row = targetRow });
             }
             else if (occupant is not null &&
                      string.Equals(shortcut.Id, occupant.Id, StringComparison.OrdinalIgnoreCase))
@@ -160,14 +206,15 @@ public static class DesktopShortcutLayout
     public static IReadOnlyList<DesktopShortcutDto> Add(
         IReadOnlyList<DesktopShortcutDto> shortcuts,
         DesktopShortcutDto shortcut,
-        int rows)
+        int rows,
+        int columns = DefaultColumns)
     {
         if (shortcuts.Any(s => string.Equals(s.Id, shortcut.Id, StringComparison.OrdinalIgnoreCase)))
         {
             return shortcuts;
         }
 
-        var cell = FirstFreeCell(shortcuts, rows);
+        var cell = FirstFreeCell(shortcuts, rows, columns);
         var result = new List<DesktopShortcutDto>(shortcuts)
         {
             shortcut with { Column = cell.Column, Row = cell.Row },
@@ -184,22 +231,31 @@ public static class DesktopShortcutLayout
 
     /// <summary>
     /// Нормализация после загрузки: отрицательные координаты → 0,
-    /// коллизии ячеек разводятся в свободные (данные не теряются).
+    /// коллизии ячеек разводятся в свободные, ярлыки из невидимых колонок
+    /// возвращаются в видимую зону. Данные не теряются никогда.
+    ///
+    /// Возврат из невидимой зоны (Stage 12.2) — первопричина «ярлык
+    /// пропал»: сохранённая колонка могла оказаться за пределами хоста
+    /// (240 DIP = 2 колонки), и до ярлыка нельзя было добраться мышью.
     /// </summary>
     public static IReadOnlyList<DesktopShortcutDto> Normalize(
-        IReadOnlyList<DesktopShortcutDto> shortcuts, int rows)
+        IReadOnlyList<DesktopShortcutDto> shortcuts, int rows, int columns = DefaultColumns)
     {
         var result = new List<DesktopShortcutDto>(shortcuts.Count);
         var used = new HashSet<(int, int)>();
+        var safeColumns = Math.Clamp(columns, 1, MaxColumns);
 
         foreach (var shortcut in shortcuts)
         {
-            var column = Math.Max(0, shortcut.Column);
+            var column = Math.Clamp(shortcut.Column, 0, safeColumns - 1);
             var row = Math.Max(0, shortcut.Row);
 
+            // Занятая ячейка (в т.ч. после возврата из невидимой колонки) —
+            // разводим в свободную видимую; если видимая зона заполнена,
+            // FirstFreeCell подберёт резервную, но ярлык не потеряется.
             if (used.Contains((column, row)))
             {
-                var cell = FirstFreeCell(result, rows);
+                var cell = FirstFreeCell(result, rows, safeColumns);
                 column = cell.Column;
                 row = cell.Row;
             }

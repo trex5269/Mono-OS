@@ -18,30 +18,60 @@ public sealed partial class DesktopPage : Page
 
     public DesktopViewModel ViewModel { get; }
 
+    /// <summary>
+    /// Версия оболочки на карточке бренда. Берётся из сборки через
+    /// MonoAppInfo (Stage 12.4): hardcoded «v0.2.0» расходился с csproj.
+    /// </summary>
+    public string VersionCaption { get; } = MonoAppInfo.ShellCaption;
+
     public DesktopPage()
     {
         ViewModel = App.Services.GetRequiredService<DesktopViewModel>();
 
         InitializeComponent();
 
-        // Число строк сетки зависит от высоты рабочей области.
+        // Число строк И видимых колонок зависит от размера зоны ярлыков.
         SizeChanged += OnRootSizeChanged;
-        Loaded += (_, _) => UpdateGridRows();
+        Loaded += (_, _) => UpdateGridSize();
     }
 
     private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
-        => UpdateGridRows();
+        => UpdateGridSize();
 
-    private void UpdateGridRows()
+    /// <summary>
+    /// Раскладка по фактическому размеру хоста (Stage 12.2).
+    ///
+    /// Колонки считаются, а не берутся из константы: ширина хоста задана в
+    /// DIP и одинакова при любом DPI, но при будущем изменении ширины зоны
+    /// ограничение останется корректным. Попадание мышью и перемещение идут
+    /// в тех же координатах (DIP), поэтому масштаб DPI уже учтён WinUI.
+    /// </summary>
+    private void UpdateGridSize()
     {
-        // Canvas в ItemsControl растянут на всю высоту хоста; крайние отступы
-        // по 12 DIP заложены в позиции ярлыков (CellToPixels), поэтому
-        // полезная высота — минус два отступа.
-        var available = IconsHost.ActualHeight - CanvasPadding * 2;
-        var rows = Math.Max(1, (int)(available / CellHeight));
-        if (rows != ViewModel.GridRows)
+        // До первой раскладки ActualWidth = 0. Если бы мы посчитали колонки
+        // в этот момент, получилась бы одна, и нормализация сжала бы
+        // сохранённую раскладку пользователя. Ждём реальных размеров.
+        if (IconsHost.ActualHeight <= 0 || IconsHost.ActualWidth <= 0)
+        {
+            return;
+        }
+
+        // Canvas растянут на всю высоту/ширину хоста; крайние отступы по
+        // 12 DIP заложены в позиции ярлыков (CellToPixels), поэтому
+        // полезный размер — минус отступы с обеих сторон.
+        var availableHeight = IconsHost.ActualHeight - CanvasPadding * 2;
+        var availableWidth = IconsHost.ActualWidth - CanvasPadding * 2;
+
+        var rows = Math.Max(1, (int)(availableHeight / CellHeight));
+        var columns = Math.Max(1, (int)(availableWidth / CellWidth));
+
+        // Ширина хоста — 240 DIP: укладываются ровно две колонки (2×104+24=232).
+        columns = Math.Clamp(columns, 1, DesktopShortcutLayout.MaxColumns);
+
+        if (rows != ViewModel.GridRows || columns != ViewModel.GridColumns)
         {
             ViewModel.GridRows = rows;
+            ViewModel.GridColumns = columns;
             ViewModel.Reload();
         }
     }
@@ -182,7 +212,7 @@ public sealed partial class DesktopPage : Page
 
             // Математика ячейки — в Core (проверено тестами).
             var (column, row) = DesktopShortcutLayout.PixelsToCell(
-                position.X, position.Y, ViewModel.GridRows);
+                position.X, position.Y, ViewModel.GridRows, ViewModel.GridColumns);
 
             ViewModel.MoveTo(icon, column, row);
             return;

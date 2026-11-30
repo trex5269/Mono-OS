@@ -24,8 +24,10 @@ public sealed class DesktopShortcutTests : IDisposable
     {
         var (left, top) = DesktopShortcutLayout.CellToPixels(column, row);
 
+        // Проверяется чистая математика преобразования — без ограничения
+        // видимой зоной, поэтому columns задан техническим максимумом.
         var (actualColumn, actualRow) = DesktopShortcutLayout.PixelsToCell(
-            left + 50, top + 48, rows: 10);
+            left + 50, top + 48, rows: 10, columns: DesktopShortcutLayout.MaxColumns);
 
         Assert.Equal(column, actualColumn);
         Assert.Equal(row, actualRow);
@@ -40,7 +42,8 @@ public sealed class DesktopShortcutTests : IDisposable
     public void Nearby_drop_snaps_to_expected_cell(
         int expectedColumn, int expectedRow, double x, double y)
     {
-        var (column, row) = DesktopShortcutLayout.PixelsToCell(x, y, rows: 10);
+        var (column, row) = DesktopShortcutLayout.PixelsToCell(
+            x, y, rows: 10, columns: DesktopShortcutLayout.MaxColumns);
 
         Assert.Equal(expectedColumn, column);
         Assert.Equal(expectedRow, row);
@@ -53,10 +56,75 @@ public sealed class DesktopShortcutTests : IDisposable
     [InlineData(99999, 99999, 63, 2)]
     public void Out_of_bounds_drop_is_clamped(double x, double y, int expectedColumn, int expectedRow)
     {
-        var (column, row) = DesktopShortcutLayout.PixelsToCell(x, y, rows: 3);
+        var (column, row) = DesktopShortcutLayout.PixelsToCell(
+            x, y, rows: 3, columns: DesktopShortcutLayout.MaxColumns);
 
         Assert.Equal(expectedColumn, column);
         Assert.Equal(expectedRow, row);
+    }
+
+    // ================== Ограничение видимой зоной (Stage 12.2) ==================
+
+    /// <summary>
+    /// Дефект «ярлык уезжает за пределы рабочего стола»: зона ярлыков —
+    /// 240 DIP (2 колонки), а бросок правее хоста клампился до 63. Теперь
+    /// по умолчанию ограничение — видимая ширина, и ярлык не попадает в
+    /// невидимую колонку.
+    /// </summary>
+    [Theory]
+    [InlineData(99999, 99999, 1, 2)]   // правый нижний угол видимой зоны
+    [InlineData(370, 150, 1, 1)]       // за второй колонкой → последняя видимая
+    [InlineData(-500, -500, 0, 0)]
+    public void Drop_is_clamped_to_visible_columns(
+        double x, double y, int expectedColumn, int expectedRow)
+    {
+        var (column, row) = DesktopShortcutLayout.PixelsToCell(
+            x, y, rows: 3, columns: 2);
+
+        Assert.Equal(expectedColumn, column);
+        Assert.Equal(expectedRow, row);
+    }
+
+    /// <summary>
+    /// Ярлык, сохранённый в невидимой колонке (реальный desktop.json имел
+    /// column: 2 при двух видимых колонках), при загрузке возвращается в
+    /// видимую зону и не теряется.
+    /// </summary>
+    [Fact]
+    public void Normalize_returns_shortcuts_from_hidden_columns()
+    {
+        var list = new List<DesktopShortcutDto>
+        {
+            Shortcut("a", 2, 4), // невидимая колонка
+            Shortcut("b", 0, 0),
+        };
+
+        var normalized = DesktopShortcutLayout.Normalize(list, rows: 6, columns: 2);
+
+        Assert.Equal(2, normalized.Count);
+        foreach (var shortcut in normalized)
+        {
+            Assert.InRange(shortcut.Column, 0, 1); // все в видимой зоне
+        }
+
+        Assert.Equal((0, 0), (normalized[1].Column, normalized[1].Row)); // b не сдвинут
+        Assert.NotEqual((0, 0), (normalized[0].Column, normalized[0].Row)); // a разведён
+    }
+
+    /// <summary>Нормализация не теряет ярлыки и не создаёт коллизий.</summary>
+    [Fact]
+    public void Normalize_hidden_column_keeps_unique_cells()
+    {
+        var list = new List<DesktopShortcutDto>
+        {
+            Shortcut("a", 5, 0), Shortcut("b", 9, 0), Shortcut("c", 7, 0),
+        };
+
+        var normalized = DesktopShortcutLayout.Normalize(list, rows: 6, columns: 2);
+
+        Assert.Equal(3, normalized.Count);
+        Assert.Equal(3, normalized.Select(s => (s.Column, s.Row)).Distinct().Count());
+        Assert.All(normalized, s => Assert.InRange(s.Column, 0, 1));
     }
 
     [Theory]
@@ -176,10 +244,38 @@ public sealed class DesktopShortcutTests : IDisposable
     {
         var list = new List<DesktopShortcutDto> { Shortcut("a", 0, 0), Shortcut("b", 0, 1) };
 
-        var moved = DesktopShortcutLayout.Move(list, "a", 2, 1);
+        // Move не ограничивает колонки сам (ограничение — в вызывающем, где
+        // известна раскладка); здесь проверяется свап/сохранение соседей.
+        var moved = DesktopShortcutLayout.Move(
+            list, "a", 2, 1, columns: DesktopShortcutLayout.MaxColumns);
 
         Assert.Equal((2, 1), (moved[0].Column, moved[0].Row));
         Assert.Equal((0, 1), (moved[1].Column, moved[1].Row));
+    }
+
+    /// <summary>
+    /// Перемещение не выводит ярлык за видимую зону даже при броске в
+    /// невидимую колонку (Stage 12.2).
+    /// </summary>
+    [Fact]
+    public void Move_clamps_target_to_visible_columns()
+    {
+        var list = new List<DesktopShortcutDto> { Shortcut("a", 0, 0) };
+
+        var moved = DesktopShortcutLayout.Move(list, "a", 50, 2, rows: 6, columns: 2);
+
+        Assert.Equal((1, 2), (moved[0].Column, moved[0].Row));
+    }
+
+    /// <summary>Перемещение клампит строку по известному числу строк.</summary>
+    [Fact]
+    public void Move_clamps_target_row_when_rows_known()
+    {
+        var list = new List<DesktopShortcutDto> { Shortcut("a", 0, 0) };
+
+        var moved = DesktopShortcutLayout.Move(list, "a", 0, 99, rows: 4, columns: 2);
+
+        Assert.Equal((0, 3), (moved[0].Column, moved[0].Row));
     }
 
     [Fact]

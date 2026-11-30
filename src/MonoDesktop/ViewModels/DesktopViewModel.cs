@@ -60,13 +60,6 @@ public sealed partial class DesktopIconItem : ObservableObject
         }
     }
 
-    /// <summary>Сдвинуть плитку на время перетаскивания (без записи на диск).</summary>
-    public void MovePreviewTo(int column, int row)
-    {
-        Column = column;
-        Row = row;
-    }
-
     /// <summary>Пиксельная позиция в Canvas (ячейка 104×100 + отступ 12).</summary>
     public double IconLeft => 12 + Column * 104.0;
     public double IconTop => 12 + Row * 100.0;
@@ -144,6 +137,17 @@ public partial class DesktopViewModel : ObservableObject
     /// <summary>Число строк сетки (обновляется из UI при изменении размера).</summary>
     public int GridRows { get; set; } = 6;
 
+    /// <summary>
+    /// Число ВИДИМЫХ колонок сетки — из фактической ширины зоны ярлыков.
+    /// Ограничение перемещения и нормализации идёт по нему, а не по
+    /// техническому максимуму (Stage 12.2): иначе ярлык можно было бросить
+    /// в невидимую колонку и потерять.
+    /// </summary>
+    public int GridColumns { get; set; } = DesktopShortcutLayout.DefaultColumns;
+
+    /// <summary>Раскладка изменилась (UI перестраивает позиции).</summary>
+    public event EventHandler? LayoutChanged;
+
     public void Initialize() => Reload();
 
     /// <summary>Перечитывает ярлыки из хранилища и нормализует раскладку.</summary>
@@ -152,13 +156,15 @@ public partial class DesktopViewModel : ObservableObject
         try
         {
             var normalized = DesktopShortcutLayout.Normalize(
-                DesktopShortcutsStore.Load(StorePath), GridRows);
+                DesktopShortcutsStore.Load(StorePath), GridRows, GridColumns);
 
             Icons.Clear();
             foreach (var shortcut in normalized)
             {
                 Icons.Add(new DesktopIconItem(shortcut));
             }
+
+            LayoutChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
@@ -184,7 +190,8 @@ public partial class DesktopViewModel : ObservableObject
     public void MoveTo(DesktopIconItem icon, int column, int row)
     {
         var updated = DesktopShortcutLayout.Move(
-            Icons.Select(i => i.Shortcut).ToList(), icon.Id, column, row);
+            Icons.Select(i => i.Shortcut).ToList(), icon.Id, column, row,
+            GridRows, GridColumns);
 
         Persist(updated);
     }
@@ -216,7 +223,7 @@ public partial class DesktopViewModel : ObservableObject
             Row: 0);
 
         Persist(DesktopShortcutLayout.Add(
-            Icons.Select(i => i.Shortcut).ToList(), shortcut, GridRows));
+            Icons.Select(i => i.Shortcut).ToList(), shortcut, GridRows, GridColumns));
 
         StatusText = $"«{entry.Name}» закреплено на рабочем столе.";
     }
