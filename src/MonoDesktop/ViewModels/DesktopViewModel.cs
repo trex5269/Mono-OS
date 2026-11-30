@@ -145,9 +145,6 @@ public partial class DesktopViewModel : ObservableObject
     /// </summary>
     public int GridColumns { get; set; } = DesktopShortcutLayout.DefaultColumns;
 
-    /// <summary>Раскладка изменилась (UI перестраивает позиции).</summary>
-    public event EventHandler? LayoutChanged;
-
     public void Initialize() => Reload();
 
     /// <summary>Перечитывает ярлыки из хранилища и нормализует раскладку.</summary>
@@ -163,8 +160,6 @@ public partial class DesktopViewModel : ObservableObject
             {
                 Icons.Add(new DesktopIconItem(shortcut));
             }
-
-            LayoutChanged?.Invoke(this, EventArgs.Empty);
         }
         catch (Exception ex)
         {
