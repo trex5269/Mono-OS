@@ -19,17 +19,33 @@ namespace MonoDesktop.Core;
 /// </summary>
 public sealed class MonoAppSession
 {
-    private readonly HashSet<string> _open = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _minimized = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Открытые приложения (порядок первого открытия) и свёрнутые.
+    ///
+    /// Структура — упорядоченный список, а не HashSet (Stage 12.3).
+    /// Первопричина несоответствия: документация обещала «порядок первого
+    /// открытия», но HashSet его не хранит, поэтому после Close/Reopen чип
+    /// переезжал в доке в случайное место. Список детерминирован: повторное
+    /// открытие не меняет позицию, закрытие удаляет, открытие после закрытия
+    /// ставит приложение в конец (как новая задача).
+    /// </summary>
+    private readonly List<string> _open = new();
+
+    private readonly List<string> _minimized = new();
 
     /// <summary>Id активного приложения; null — открыт рабочий стол/Файлы/Настройки.</summary>
     public string? ActiveAppId { get; private set; }
 
     /// <summary>Открытые приложения (порядок первого открытия).</summary>
-    public IReadOnlyList<string> OpenApps => _open.ToList();
+    public IReadOnlyList<string> OpenApps => _open;
 
-    /// <summary>Открытые, но свёрнутые приложения.</summary>
-    public IReadOnlyList<string> MinimizedApps => _minimized.ToList();
+    /// <summary>
+    /// Открытые, но свёрнутые приложения — в порядке ОТКРЫТИЯ (не в порядке
+    /// сворачивания): индикаторы в доке не переставляются, когда пользователь
+    /// сворачивает приложения в произвольном порядке.
+    /// </summary>
+    public IReadOnlyList<string> MinimizedApps
+        => _open.Where(id => Contains(_minimized, id)).ToList();
 
     /// <summary>Активное приложение или null.</summary>
     public MonoAppDefinition? ActiveApp
@@ -37,11 +53,11 @@ public sealed class MonoAppSession
 
     /// <summary>Приложение открыто (страница посещалась и не закрыта).</summary>
     public bool IsOpen(string? appId)
-        => appId is not null && _open.Contains(appId);
+        => appId is not null && Contains(_open, appId);
 
     /// <summary>Приложение открыто, но убрано с экрана в Dock.</summary>
     public bool IsMinimized(string? appId)
-        => appId is not null && _minimized.Contains(appId);
+        => appId is not null && Contains(_minimized, appId);
 
     /// <summary>Состояние изменилось (для пересборки дока/свитчера).</summary>
     public event EventHandler? Changed;
@@ -56,12 +72,14 @@ public sealed class MonoAppSession
     {
         var changed = false;
 
-        if (appId is not null && _open.Add(appId))
+        if (appId is not null && !Contains(_open, appId))
         {
+            // Новое открытие — в конец: порядок дока = порядок первого открытия.
+            _open.Add(appId);
             changed = true;
         }
 
-        if (appId is not null && _minimized.Remove(appId))
+        if (appId is not null && Remove(_minimized, appId))
         {
             changed = true;
         }
@@ -87,12 +105,18 @@ public sealed class MonoAppSession
     /// </summary>
     public bool Minimize(string appId)
     {
-        if (string.IsNullOrWhiteSpace(appId) || !_open.Contains(appId))
+        if (string.IsNullOrWhiteSpace(appId) || !Contains(_open, appId))
         {
             return false;
         }
 
-        var changed = _minimized.Add(appId);
+        var changed = !Contains(_minimized, appId);
+        if (changed)
+        {
+            // Порядок свёрнутых задаётся OpenApps (порядок открытия), поэтому
+            // здесь достаточно самого факта сворачивания.
+            _minimized.Add(appId);
+        }
 
         if (string.Equals(ActiveAppId, appId, StringComparison.OrdinalIgnoreCase))
         {
@@ -116,8 +140,8 @@ public sealed class MonoAppSession
             return false;
         }
 
-        var changed = _open.Remove(appId);
-        changed |= _minimized.Remove(appId);
+        var changed = Remove(_open, appId);
+        changed |= Remove(_minimized, appId);
 
         if (string.Equals(ActiveAppId, appId, StringComparison.OrdinalIgnoreCase))
         {
@@ -151,4 +175,14 @@ public sealed class MonoAppSession
 
         return changed;
     }
+
+    // ================== Вспомогательные операции списка ==================
+
+    // Id приложений сравниваются без учёта регистра (как и раньше у HashSet).
+    private static bool Contains(List<string> list, string appId)
+        => list.Any(id => string.Equals(id, appId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Удаляет все совпадения по Id (без учёта регистра).</summary>
+    private static bool Remove(List<string> list, string appId)
+        => list.RemoveAll(id => string.Equals(id, appId, StringComparison.OrdinalIgnoreCase)) > 0;
 }

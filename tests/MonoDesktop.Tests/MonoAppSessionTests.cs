@@ -251,6 +251,96 @@ public sealed class MonoAppSessionTests
         Assert.Empty(session.MinimizedApps);
     }
 
+    // ================== Детерминированный порядок (Stage 12.3) ==================
+
+    /// <summary>
+    /// Дефект «порядок приложений в Dock меняется после Close/Reopen»:
+    /// документация обещала порядок первого открытия, а HashSet его не хранил.
+    /// </summary>
+    [Fact]
+    public void OpenApps_preserve_first_open_order()
+    {
+        var session = new MonoAppSession();
+
+        session.Activate(MonoAppCatalog.BrowserId);
+        session.Activate(MonoAppCatalog.CalculatorId);
+        session.Activate(MonoAppCatalog.NotesId);
+
+        Assert.Equal(
+            new[] { MonoAppCatalog.BrowserId, MonoAppCatalog.CalculatorId, MonoAppCatalog.NotesId },
+            session.OpenApps);
+    }
+
+    /// <summary>Повторная активация не переставляет приложение в доке.</summary>
+    [Fact]
+    public void Reopening_open_app_keeps_its_position()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.CalculatorId);
+        session.Activate(MonoAppCatalog.NotesId);
+
+        session.Activate(MonoAppCatalog.CalculatorId); // повторное открытие
+
+        Assert.Equal(
+            new[] { MonoAppCatalog.CalculatorId, MonoAppCatalog.NotesId },
+            session.OpenApps);
+    }
+
+    /// <summary>После закрытия и повторного открытия приложение встаёт в конец.</summary>
+    [Fact]
+    public void Reopen_after_close_appends_to_end()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.CalculatorId);
+        session.Activate(MonoAppCatalog.NotesId);
+        session.Close(MonoAppCatalog.CalculatorId);
+
+        session.Activate(MonoAppCatalog.CalculatorId);
+
+        Assert.Equal(
+            new[] { MonoAppCatalog.NotesId, MonoAppCatalog.CalculatorId },
+            session.OpenApps);
+    }
+
+    /// <summary>Порядок свёрнутых приложений также детерминирован.</summary>
+    [Fact]
+    public void MinimizedApps_follow_open_order()
+    {
+        var session = new MonoAppSession();
+        session.Activate(MonoAppCatalog.NotesId);
+        session.Activate(MonoAppCatalog.CalculatorId);
+
+        session.Minimize(MonoAppCatalog.CalculatorId);
+        session.Minimize(MonoAppCatalog.NotesId);
+
+        // Порядок — по открытию, а не по порядку сворачивания.
+        Assert.Equal(
+            new[] { MonoAppCatalog.NotesId, MonoAppCatalog.CalculatorId },
+            session.MinimizedApps);
+    }
+
+    /// <summary>Регистр по-прежнему не значим (поведение HashSet сохранено).</summary>
+    [Fact]
+    public void Ordered_session_stays_case_insensitive()
+    {
+        var session = new MonoAppSession();
+        session.Activate("MONO.CALCULATOR");
+        session.Activate(MonoAppCatalog.CalculatorId);
+
+        Assert.Single(session.OpenApps);
+    }
+
+    /// <summary>Удаление по Id освобождает место для повторного открытия.</summary>
+    [Fact]
+    public void Close_removes_all_case_variants()
+    {
+        var session = new MonoAppSession();
+        session.Activate("MONO.CALCULATOR");
+
+        Assert.True(session.Close(MonoAppCatalog.CalculatorId));
+        Assert.Empty(session.OpenApps);
+    }
+
     /// <summary>
     /// Уход на рабочий стол (Activate(null)) НЕ закрывает приложения: они
     /// остаются в доке. Раньше здесь вызывался CloseAll — открытые приложения
