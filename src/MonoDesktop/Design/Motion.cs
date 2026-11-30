@@ -85,10 +85,18 @@ public static class Motion
     /// <summary>
     /// Показ/скрытие крупной панели: fade + лёгкий scale (0.98 → 1).
     /// При выключенном движении состояние применяется мгновенно.
+    ///
+    /// Гонка закрытия и повторного открытия (найдена при Esс → открыть):
+    /// колбэк завершения анимации скрытия срабатывал ПОСЛЕ нового показа и
+    /// принудительно ставил Visibility=Collapsed — панель «мигала» пустой.
+    /// Каждое новое действие увеличивает поколение элемента; завершение
+    /// применяет скрытие только если поколение не изменилось.
     /// </summary>
     public static void AnimateOverlay(FrameworkElement element, bool show, int durationMs = Durations.Overlay)
     {
         ArgumentNullException.ThrowIfNull(element);
+
+        var generation = BumpGeneration(element);
 
         if (!AnimationsEnabled)
         {
@@ -109,6 +117,7 @@ public static class Motion
         if (show)
         {
             element.Visibility = Visibility.Visible;
+            element.Opacity = 1;
 
             var opacityIn = compositor.CreateScalarKeyFrameAnimation();
             opacityIn.InsertKeyFrame(0f, 0f);
@@ -129,11 +138,17 @@ public static class Motion
             opacityOut.InsertKeyFrame(1f, 0f, easing);
             opacityOut.Duration = TimeSpan.FromMilliseconds(Math.Min(durationMs, Durations.Fast));
 
-            // Скрываем ровно после завершения анимации (без таймеров-догадок).
+            // Скрываем ровно после завершения анимации (без таймеров-догадок),
+            // но только если за это время элемент не начали показывать снова.
             var batch = compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             visual.StartAnimation("Opacity", opacityOut);
             batch.Completed += (_, _) =>
             {
+                if (GenerationOf(element) != generation)
+                {
+                    return; // панель уже показывают заново — скрытие отменено
+                }
+
                 element.Opacity = 0;
                 element.Visibility = Visibility.Collapsed;
                 element.Opacity = 1; // сброс для следующего показа
@@ -141,6 +156,23 @@ public static class Motion
             batch.End();
         }
     }
+
+    // ================== Поколение анимации элемента ==================
+
+    // Слабая таблица: ключи не удерживают элементы в памяти.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, GenerationBox>
+        Generations = new();
+
+    private sealed class GenerationBox
+    {
+        public int Value;
+    }
+
+    private static int BumpGeneration(FrameworkElement element)
+        => ++Generations.GetOrCreateValue(element).Value;
+
+    private static int GenerationOf(FrameworkElement element)
+        => Generations.TryGetValue(element, out var box) ? box.Value : 0;
 
     /// <summary>
     /// Плавная смена темы: короткое затемнение-осветление содержимого.

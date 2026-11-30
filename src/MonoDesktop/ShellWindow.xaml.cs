@@ -487,26 +487,16 @@ public sealed partial class ShellWindow : Window
         _dockState.Refresh();
     }
 
-    /// <summary>Сопоставление страницы и Id приложения Mono (null — не приложение).</summary>
+    /// <summary>
+    /// Сопоставление страницы и Id приложения Mono (null — не приложение).
+    /// Единственная таблица соответствий «страница ↔ приложение»: обратное
+    /// направление — <see cref="ResolveMonoAppPage(string)"/>.
+    /// </summary>
     private static string? AppIdFromPage(Type? page)
-    {
-        if (page == typeof(MonoFiles.Pages.CalculatorPage))
-        {
-            return MonoAppCatalog.CalculatorId;
-        }
-
-        if (page == typeof(MonoFiles.Pages.NotesPage))
-        {
-            return MonoAppCatalog.NotesId;
-        }
-
-        if (page == typeof(MonoFiles.Pages.BrowserPage))
-        {
-            return MonoAppCatalog.BrowserId;
-        }
-
-        return null;
-    }
+        => page == typeof(MonoFiles.Pages.CalculatorPage) ? MonoAppCatalog.CalculatorId
+        : page == typeof(MonoFiles.Pages.NotesPage) ? MonoAppCatalog.NotesId
+        : page == typeof(MonoFiles.Pages.BrowserPage) ? MonoAppCatalog.BrowserId
+        : null;
 
     /// <summary>
     /// Обновляет сессию приложений по текущей странице. Возврат на рабочий
@@ -698,24 +688,29 @@ public sealed partial class ShellWindow : Window
         else if (e.Key == Windows.System.VirtualKey.Escape)
         {
             // Esc: свитчер → лаунчер → быстрые настройки → любая страница → стол.
-            if (SwitcherOverlay.Visibility == Visibility.Visible)
+            // Проверяем НАМЕРЕНИЕ (_*Open), а не Visibility: во время анимации
+            // закрытия элемент ещё Visible, и Esc срабатывал бы повторно.
+            if (_switcherOpen)
             {
                 HideSwitcher();
                 e.Handled = true;
                 return;
             }
 
-            if (AppLibraryOverlay.Visibility == Visibility.Visible)
+            if (_appLibraryOpen)
             {
                 HideAppLibrary();
                 e.Handled = true;
                 return;
             }
 
-            if (QuickSettingsOverlay.Visibility == Visibility.Visible)
+            if (_quickSettingsOpen)
             {
-                Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
-                UpdateDockOverlay();
+                // Через общий HideQuickSettings: он сбрасывает намерение
+                // _quickSettingsOpen. Раньше ветка Esc только анимировала
+                // закрытие, флаг оставался true — Dock навсегда получал
+                // OverlayOpen и переставал автоскрываться.
+                HideQuickSettings();
                 e.Handled = true;
                 return;
             }
@@ -735,7 +730,9 @@ public sealed partial class ShellWindow : Window
 
     private void ToggleAppLibrary()
     {
-        if (AppLibraryOverlay.Visibility == Visibility.Visible)
+        // Намерение, а не Visibility: во время анимации закрытия элемент ещё
+        // Visible, и повторный клик по кнопке не открыл бы панель заново.
+        if (_appLibraryOpen)
         {
             HideAppLibrary();
         }
@@ -768,14 +765,17 @@ public sealed partial class ShellWindow : Window
     /// <summary>Открыть/закрыть панель быстрых настроек (клик по часам).</summary>
     private void ToggleQuickSettings()
     {
-        if (QuickSettingsOverlay.Visibility == Visibility.Visible)
+        if (_quickSettingsOpen)
         {
-            Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
-            _quickSettingsOpen = false;
-            UpdateDockOverlay();
+            HideQuickSettings();
             return;
         }
 
+        ShowQuickSettings();
+    }
+
+    private void ShowQuickSettings()
+    {
         // Свежие реальные значения при каждом открытии.
         QuickSettingsViewModel.Refresh();
         Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: true);
@@ -783,12 +783,20 @@ public sealed partial class ShellWindow : Window
         UpdateDockOverlay();
     }
 
-    private void OnQuickSettingsBackdropTapped(object sender, TappedRoutedEventArgs e)
+    /// <summary>
+    /// Закрытие панели быстрых настроек — ЕДИНСТВЕННАЯ точка.
+    /// Намерение сбрасывается здесь, поэтому Esc, клик по фону и клик по
+    /// часам оставляют Dock в согласованном состоянии.
+    /// </summary>
+    private void HideQuickSettings()
     {
         Design.Motion.AnimateOverlay(QuickSettingsOverlay, show: false);
         _quickSettingsOpen = false;
         UpdateDockOverlay();
     }
+
+    private void OnQuickSettingsBackdropTapped(object sender, TappedRoutedEventArgs e)
+        => HideQuickSettings();
 
     private void OnQuickSettingsPanelTapped(object sender, TappedRoutedEventArgs e)
         => e.Handled = true;
@@ -858,7 +866,10 @@ public sealed partial class ShellWindow : Window
                 ? $"shell:AppsFolder\\{tile.Entry.Id}"
                 : tile.Entry.Id;
 
-            App.Services.GetRequiredService<Services.DockService>().Pin(launchPath);
+            // Имя и иконка — из каталога приложений: из MSIX-пути корректное
+            // имя не выводится (Stage 12.1).
+            App.Services.GetRequiredService<Services.DockService>()
+                .Pin(launchPath, tile.Entry.Name, tile.Entry.IconPath);
 
             // Полоса дока перестраивается сразу (оконных событий здесь нет).
             var taskbar = App.Services.GetRequiredService<TaskbarViewModel>();
@@ -1067,7 +1078,7 @@ public sealed partial class ShellWindow : Window
 
     private void ToggleSwitcher()
     {
-        if (SwitcherOverlay.Visibility == Visibility.Visible)
+        if (_switcherOpen)
         {
             HideSwitcher();
         }

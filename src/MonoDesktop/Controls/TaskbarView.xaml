@@ -70,6 +70,10 @@
             <MenuFlyoutItem Text="Заметки" Click="OnNotesClick"/>
             <MenuFlyoutItem Text="Браузер" Click="OnBrowserClick"/>
             <MenuFlyoutItem Text="Файлы" Click="OnFilesClick"/>
+            <!-- Свитчер доступен не только по Ctrl+Alt+T: обработчик
+                 OnSwitcherClick существовал, но пункта меню не было — вход
+                 в переключатель окон отсутствовал в UI (Stage 12.5). -->
+            <MenuFlyoutItem Text="Переключить окна" Click="OnSwitcherClick"/>
             <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
             <MenuFlyoutItem Text="Настройки" Click="OnSettingsClick"/>
           </MenuFlyout>
