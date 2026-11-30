@@ -73,15 +73,12 @@ public static class DockStripBuilder
             }
 
             var isActive = matched.Any(w => w.Hwnd.ToInt64() == foregroundKey);
-            var iconPath = matched.Count > 0 && !string.IsNullOrEmpty(pin.IconPath)
-                ? pin.IconPath
-                : pin.IconPath;
 
             result.Add(new DockItem(
                 WindowKey: matched.Count > 0 ? matched[0].Hwnd.ToInt64() : null,
                 LaunchPath: pin.LaunchPath,
                 Name: pin.Name,
-                IconPath: iconPath,
+                IconPath: pin.IconPath,
                 IsPinned: true,
                 IsRunning: matched.Count > 0,
                 IsActive: isActive,

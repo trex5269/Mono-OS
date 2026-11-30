@@ -206,7 +206,7 @@ public sealed class IconCache
             return null;
         }
 
-        var file = Path.Combine(_cacheDirectory, MonoHash.Sha256Hex(key) + ".png");
+        var file = Path.Combine(_cacheDirectory, IconKey.FileName(key));
         if (!File.Exists(file))
         {
             File.WriteAllBytes(file, png);
@@ -216,7 +216,7 @@ public sealed class IconCache
     }
 
     /// <summary>
-    /// PNG-иконка exe-файла: дисковый кэш по SHA256(путь), извлечение при
+    /// PNG-иконка exe-файла: дисковый кэш по ключу пути, извлечение при
     /// первом обращении (SHGetFileInfo). null — извлечь не удалось.
     /// </summary>
     public string? GetPathForExe(string exePath)
@@ -226,8 +226,8 @@ public sealed class IconCache
             return null;
         }
 
-        var file = Path.Combine(
-            _cacheDirectory, MonoHash.Sha256Hex(exePath.ToLowerInvariant()) + ".png");
+        // Ключ — через IconKey: то же правило, что и в TryGetPath (Stage 12.1).
+        var file = Path.Combine(_cacheDirectory, IconKey.FileName(exePath));
 
         if (!File.Exists(file))
         {
@@ -251,7 +251,9 @@ public sealed class IconCache
             return null;
         }
 
-        var file = Path.Combine(_cacheDirectory, MonoHash.Sha256Hex(key) + ".png");
+        // То же правило ключа, что и при записи (Stage 12.1): раньше здесь
+        // не делался lower, из-за чего иконки закреплений не находились.
+        var file = Path.Combine(_cacheDirectory, IconKey.FileName(key));
         return File.Exists(file) ? file : null;
     }
 

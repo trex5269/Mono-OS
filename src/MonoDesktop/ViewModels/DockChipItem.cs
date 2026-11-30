@@ -89,16 +89,4 @@ public sealed class DockChipItem
 
     public Visibility InactiveIndicatorVisibility
         => IsRunning && !IsActive ? Visibility.Visible : Visibility.Collapsed;
-
-    public Visibility LaunchVisibility
-        => CanLaunch ? Visibility.Visible : Visibility.Collapsed;
-
-    public Visibility PinVisibility
-        => CanPin ? Visibility.Visible : Visibility.Collapsed;
-
-    public Visibility UnpinVisibility
-        => CanUnpin ? Visibility.Visible : Visibility.Collapsed;
-
-    public Visibility WindowOpsVisibility
-        => HasWindow ? Visibility.Visible : Visibility.Collapsed;
 }
