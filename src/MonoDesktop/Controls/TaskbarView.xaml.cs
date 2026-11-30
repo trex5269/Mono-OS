@@ -25,6 +25,9 @@ public sealed partial class TaskbarView : UserControl
     private MonoDesktop.ViewModels.DockChipItem? _contextChip;
     private DockPosition _position = DockPosition.Bottom;
 
+    /// <summary>Ориентация чипов, применённая до материализации панели ItemsControl.</summary>
+    private Orientation? _pendingChipsOrientation;
+
     public TaskbarViewModel ViewModel { get; }
 
     public TaskbarView()
@@ -33,6 +36,17 @@ public sealed partial class TaskbarView : UserControl
         ViewModel = App.Services.GetRequiredService<TaskbarViewModel>();
 
         InitializeComponent();
+
+        // Панель чипов создаётся лениво: если ApplyPosition пришёл раньше
+        // первой раскладки, ориентацию доведёт следующий SizeChanged.
+        AppsControl.SizeChanged += (_, _) =>
+        {
+            if (_pendingChipsOrientation is { } pending && AppsControl.ItemsPanelRoot is not null)
+            {
+                _pendingChipsOrientation = null;
+                SetChipsOrientation(pending);
+            }
+        };
 
         Loaded += OnLoaded;
     }
@@ -50,9 +64,10 @@ public sealed partial class TaskbarView : UserControl
         var horizontal = DockLayout.IsHorizontal(position);
 
         // Содержимое: строка сверху/снизу, колонка слева/справа.
-        // Значения согласованы с XAML (ColumnSpacing 14, RowSpacing 10).
+        // Значения согласованы с XAML (ColumnSpacing 14, RowSpacing 10);
+        // вертикальная капсула — плотнее, чтобы не съедать высоту экрана.
         ContentHost.ColumnSpacing = horizontal ? 14 : 0;
-        ContentHost.RowSpacing = horizontal ? 0 : 12;
+        ContentHost.RowSpacing = horizontal ? 0 : 8;
 
         // Стекло: блик всегда со стороны света и с той стороны, где у панели грань.
         ApplySheen(horizontal);
@@ -136,6 +151,7 @@ public sealed partial class TaskbarView : UserControl
 
             AppStrip.Orientation = Orientation.Horizontal;
             StatusStrip.Orientation = Orientation.Horizontal;
+            SetChipsOrientation(Orientation.Horizontal);
             MonoWordmark.Visibility = Visibility.Visible;
             StripDivider.Width = 1;
             StripDivider.Height = 28;
@@ -154,10 +170,37 @@ public sealed partial class TaskbarView : UserControl
 
         AppStrip.Orientation = Orientation.Vertical;
         StatusStrip.Orientation = Orientation.Vertical;
+        // Строка чипов обязана стать колонкой тоже: без этого чипы рисуются
+        // в ряд внутри вертикальной капсулы и раздувают её до ширины экрана.
+        SetChipsOrientation(Orientation.Vertical);
         MonoWordmark.Visibility = Visibility.Collapsed;
         StripDivider.Width = 28;
         StripDivider.Height = 1;
         ClockText.Orientation = Orientation.Vertical;
+    }
+
+    /// <summary>
+    /// Ориентация панели чипов внутри ItemsControl. Она описана шаблоном
+    /// (x:Name в ItemsPanelTemplate недоступен как поле), поэтому берём
+    /// материализованный корневой панель ItemsControl — к моменту
+    /// ApplyPosition (после Loaded) он уже существует. Панель может
+    /// отсутствовать/null только до первой раскладки — Orientation
+    /// применится при следующем SizeChanged.
+    /// </summary>
+    private void SetChipsOrientation(Orientation orientation)
+    {
+        if (AppsControl.ItemsPanelRoot is StackPanel panel)
+        {
+            panel.Orientation = orientation;
+            // Вертикальная капсула компактнее: чипы чаще всего считываются
+            // колонкой, плотный ритм не даёт башне съедать высоту экрана.
+            panel.Spacing = orientation == Orientation.Vertical ? 3 : 6;
+        }
+        else if (AppsControl.ItemsPanelRoot is null)
+        {
+            // Панель ещё не создана: отложим до следующего layout-прохода.
+            _pendingChipsOrientation = orientation;
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
