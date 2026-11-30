@@ -112,6 +112,3 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 }
-
-/// <summary>Строка выбора режима темы.</summary>
-public sealed record ThemeModeItem(Theme Mode, string Title, string Hint);

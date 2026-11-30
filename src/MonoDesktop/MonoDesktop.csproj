@@ -12,7 +12,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>MonoDesktop</RootNamespace>
+    <!--
+      ЕДИНСТВЕННЫЙ источник версии Mono OS (Stage 12.4).
+      Отсюда SDK выводит AssemblyVersion, FileVersion и ProductVersion,
+      а UI читает версию через Core/MonoAppInfo — hardcoded строк версии
+      в XAML/коде быть не должно.
+    -->
     <Version>0.1.0</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <Product>Mono OS</Product>
     <Company>Mono OS Project</Company>
     <Copyright>© 2026 Mono OS Project</Copyright>
     <ApplicationManifest>app.manifest</ApplicationManifest>

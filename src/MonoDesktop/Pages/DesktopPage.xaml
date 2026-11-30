@@ -124,7 +124,7 @@
             Style="{StaticResource MonoTitleL}"
             Foreground="{ThemeResource MonoText1Brush}"/>
         <TextBlock
-            Text="Desktop Shell v0.2.0"
+            Text="{x:Bind VersionCaption}"
             Style="{StaticResource MonoCaption}"/>
         <TextBlock
             Text="{x:Bind ViewModel.StatusText, Mode=OneWay}"

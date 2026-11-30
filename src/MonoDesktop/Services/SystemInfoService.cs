@@ -17,7 +17,10 @@ public sealed class SystemInfoService
     {
         var assembly = Assembly.GetEntryAssembly() ?? typeof(SystemInfoService).Assembly;
 
-        AppVersion = "v" + (assembly.GetName().Version?.ToString(3) ?? "0.0.0");
+        // Единый источник версии (Stage 12.4): MonoAppInfo читает ту же
+        // сборку, поэтому окно «О программе», настройки и карточка рабочего
+        // стола не могут показывать разные версии.
+        AppVersion = MonoAppInfo.DisplayVersion;
         Copyright = assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright
                     ?? "© Mono OS Project";
         Architecture = MonoSystemInfo.FormatArchitecture(RuntimeInformation.OSArchitecture);
