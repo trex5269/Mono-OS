@@ -63,11 +63,14 @@ public sealed partial class MonoAppHeader : UserControl
         var app = MonoAppCatalog.Find(_appId);
         TitleText.Text = app?.Name ?? "Mono";
         GlyphText.Text = app?.Glyph ?? string.Empty;
-    }
 
-    /// <summary>«Домой»: закрыть приложение и вернуться на рабочий стол.</summary>
-    private void OnHomeClick(object sender, RoutedEventArgs e)
-        => WeakReferenceMessenger.Default.Send(new ShowDesktopMessage());
+        // Stage 13.4/13.5: Mono Web показывает фирменный вектор, остальные —
+        // глиф MDL2. Знак и глиф взаимоисключающи, двойной отрисовки нет.
+        var isMonoWeb = string.Equals(
+            app?.Id, MonoAppCatalog.BrowserId, StringComparison.OrdinalIgnoreCase);
+        WebIcon.Visibility = isMonoWeb ? Visibility.Visible : Visibility.Collapsed;
+        GlyphText.Visibility = isMonoWeb ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     /// <summary>
     /// Свернуть приложение (НЕ окно оболочки): страница уходит в Dock,

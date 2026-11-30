@@ -57,6 +57,19 @@ public sealed class DockChipItem
     /// <summary>Встроенное приложение Mono: чип без окна открывается в оболочке.</summary>
     public bool IsMonoApp => MonoAppCatalog.IsMonoApp(LaunchPath);
 
+    /// <summary>
+    /// Mono Web: вместо глифа семейства MDL2 рисуется фирменный векторный
+    /// знак (Stage 13.4). Comparer — по Id из каталога, поэтому ярлыки и
+    /// закрепления старых версий тоже получают новую иконку.
+    /// </summary>
+    public bool IsMonoWeb => string.Equals(
+        MonoAppCatalog.Find(LaunchPath)?.Id,
+        MonoAppCatalog.BrowserId,
+        StringComparison.OrdinalIgnoreCase);
+
+    public Visibility MonoWebVisibility
+        => IsMonoWeb ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>Можно ли запустить (закрепление без окна).</summary>
     public bool CanLaunch => WindowKey is null;
 
@@ -74,10 +87,12 @@ public sealed class DockChipItem
 
     /// <summary>Глиф вместо иконки/буквы (встроенные приложения Mono).</summary>
     public Visibility GlyphVisibility
-        => Icon is null && Glyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        => Icon is null && Glyph.Length > 0 && !IsMonoWeb
+            ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility FallbackVisibility
-        => Icon is null && Glyph.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        => Icon is null && Glyph.Length == 0 && !IsMonoWeb
+            ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Индикатор запущенного окна (полоска снизу).</summary>
     public Visibility RunningIndicatorVisibility

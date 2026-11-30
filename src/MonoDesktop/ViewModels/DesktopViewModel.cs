@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using MonoDesktop.Core;
@@ -76,15 +77,24 @@ public sealed partial class DesktopIconItem : ObservableObject
 
     public bool HasGlyph => Glyph.Length > 0;
 
+    /// <summary>Mono Web: фирменный векторный знак вместо глифа (Stage 13.4).</summary>
+    public bool IsMonoWeb => string.Equals(
+        MonoAppCatalog.Find(Shortcut.Target)?.Id,
+        MonoAppCatalog.BrowserId,
+        StringComparison.OrdinalIgnoreCase);
+
+    public Visibility MonoWebVisibility
+        => IsMonoWeb ? Visibility.Visible : Visibility.Collapsed;
+
     public Visibility IconVisibility
         => Icon is null ? Visibility.Collapsed : Visibility.Visible;
 
     /// <summary>Глиф вместо монограммы (встроенные приложения Mono).</summary>
     public Visibility GlyphVisibility
-        => Icon is null && HasGlyph ? Visibility.Visible : Visibility.Collapsed;
+        => Icon is null && HasGlyph && !IsMonoWeb ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility FallbackVisibility
-        => Icon is null && !HasGlyph ? Visibility.Visible : Visibility.Collapsed;
+        => Icon is null && !HasGlyph && !IsMonoWeb ? Visibility.Visible : Visibility.Collapsed;
 
     private static ImageSource? LoadIcon(DesktopShortcutDto shortcut)
     {
@@ -226,6 +236,44 @@ public partial class DesktopViewModel : ObservableObject
     /// <summary>Есть ли уже ярлык приложения (для подписи меню лаунчера).</summary>
     public bool IsPinned(AppTileItem tile)
         => Icons.Any(i => string.Equals(i.Id, tile.Entry.Id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Закрепление ярлыка рабочего стола в Dock (Stage 13.6). Использует тот же
+    /// DockService, что лаунчер и чипы — путь запуска и иконка берутся из ярлыка,
+    /// поэтому закрепление не расходится с остальными поверхностями.
+    /// </summary>
+    public void PinToDock(DesktopIconItem icon)
+    {
+        try
+        {
+            var dock = App.Services.GetRequiredService<Services.DockService>();
+            dock.Pin(icon.Shortcut.Target, icon.Name, icon.Shortcut.IconKey);
+
+            // Чип должен появиться сразу: оконных событий здесь нет.
+            App.Services.GetRequiredService<TaskbarViewModel>().RefreshDock();
+            StatusText = $"«{icon.Name}» закреплено в Dock.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Не удалось закрепить: {ex.Message}";
+        }
+    }
+
+    /// <summary>Открепление ярлыка рабочего стола из Dock (Stage 13.6).</summary>
+    public void UnpinFromDock(DesktopIconItem icon)
+    {
+        try
+        {
+            var dock = App.Services.GetRequiredService<Services.DockService>();
+            dock.Unpin(icon.Shortcut.Target);
+            App.Services.GetRequiredService<TaskbarViewModel>().RefreshDock();
+            StatusText = $"«{icon.Name}» откреплено от Dock.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Не удалось открепить: {ex.Message}";
+        }
+    }
 
     private void Persist(IReadOnlyList<DesktopShortcutDto> shortcuts)
     {

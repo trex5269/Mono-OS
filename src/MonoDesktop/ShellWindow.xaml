@@ -19,7 +19,10 @@
     <!-- Рабочая область (страницы навигации).
          CacheSize=0: страницы НЕ кэшируются. Кэш держал закрытые экземпляры
          живыми — браузер с WebView2 продолжал занимать память и сеть после
-         «закрытия» приложения. Каждое открытие создаёт свежую страницу. -->
+         «закрытия» приложения. Каждое открытие создаёт свежую страницу.
+
+         Переход (Stage 13.7): мягкий fade + вход — одна кривая Motion, без
+         сдвигов layout, поэтому WebView2 не получает скачка размеров. -->
     <Frame x:Name="ContentFrame" CacheSize="0">
       <Frame.ContentTransitions>
         <TransitionCollection>
@@ -32,15 +35,18 @@
       </Frame.ContentTransitions>
     </Frame>
 
-    <!-- Панель задач (Dock): нижний оверлей. Видимостью и выездом управляет
-         оболочка (Stage 11.3): на рабочем столе виден всегда, при работе с
-         приложением скрывается и появляется при наведении на нижнюю кромку.
-         Положение курсора опрашивается через Win32 (GetCursorPos): над
-         WebView2 XAML-события указателя не приходят, поэтому отдельный
-         элемент-перехватчик не годится — он съедал бы клики у страницы. -->
+    <!-- Панель задач (Dock): плавающий оверлей у выбранного края.
+         Выравнивание задаётся из кода (Stage 13.2): Bottom/Top/Left/Right —
+         одна и та же капсула, меняется только сторона и направление выезда.
+         Видимостью и выездом управляет оболочка (Stage 11.3): на рабочем
+         столе виден всегда, при работе с приложением скрывается и появляется
+         при наведении на кромку. Положение курсора опрашивается через Win32
+         (GetCursorPos): над WebView2 XAML-события указателя не приходят,
+         поэтому элемент-перехватчик не годится — он съедал бы клики у страницы. -->
     <controls:TaskbarView
         x:Name="Taskbar"
         VerticalAlignment="Bottom"
+        HorizontalAlignment="Center"
         PointerEntered="OnTaskbarPointerEntered"
         PointerExited="OnTaskbarPointerExited">
       <controls:TaskbarView.RenderTransform>
@@ -110,6 +116,18 @@
                             FontSize="18"
                             Foreground="{ThemeResource MonoText1Brush}"
                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <!-- Stage 13.4: фирменный знак Mono Web в свитчере -->
+                      <Border
+                          Width="40" Height="40"
+                          CornerRadius="{StaticResource MonoRadiusS}"
+                          Background="{ThemeResource MonoSurface3Brush}"
+                          BorderBrush="{ThemeResource MonoHairline1Brush}"
+                          BorderThickness="1"
+                          Visibility="{x:Bind MonoWebVisibility, Mode=OneWay}">
+                        <controls:MonoWebIcon Size="26"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
                       </Border>
                       <Border
                           Width="40" Height="40"
@@ -228,6 +246,11 @@
                               FontSize="20"
                               Foreground="{ThemeResource MonoText1Brush}"
                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <!-- Stage 13.4: фирменный знак Mono Web -->
+                          <controls:MonoWebIcon
+                              Size="30"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Visibility="{x:Bind MonoWebVisibility, Mode=OneWay}"/>
                           <TextBlock
                               Text="{x:Bind Initial}"
                               Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"

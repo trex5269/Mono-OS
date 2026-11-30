@@ -24,6 +24,8 @@ public sealed class MonoSettingsService : ObservableObject
 
     private bool _dockAutoHide = true;
 
+    private DockPosition _dockPosition = DockPosition.Bottom;
+
     public MonoSettingsService(ThemeService themeService)
     {
         _themeService = themeService;
@@ -51,6 +53,27 @@ public sealed class MonoSettingsService : ObservableObject
 
             _dockAutoHide = value;
             OnPropertyChanged(nameof(DockAutoHide));
+            Save();
+        }
+    }
+
+    /// <summary>
+    /// Край экрана, к которому прикреплён Dock (Stage 13.1).
+    /// Сохраняется сразу; оболочка перестраивает раскладку по событию
+    /// PropertyChanged, не перезапуская приложение.
+    /// </summary>
+    public DockPosition DockPosition
+    {
+        get => _dockPosition;
+        set
+        {
+            if (_dockPosition == value)
+            {
+                return;
+            }
+
+            _dockPosition = value;
+            OnPropertyChanged(nameof(DockPosition));
             Save();
         }
     }
@@ -88,8 +111,15 @@ public sealed class MonoSettingsService : ObservableObject
         // Поле читается с дефолтом true для файлов прежних версий Mono,
         // где его ещё не было (обратная совместимость без миграции).
         _dockAutoHide = dto.DockAutoHide;
+
+        // Некорректное/отсутствующее значение не должно ломать Dock:
+        // Enum.IsDefined отсекает мусор из вручную правленого JSON.
+        _dockPosition = Enum.IsDefined(dto.DockPosition)
+            ? dto.DockPosition
+            : DockPosition.Bottom;
     }
 
     private void Save()
-        => SettingsStore.Save(StorePath, new SettingsDto(_filesStartFolder, _dockAutoHide));
+        => SettingsStore.Save(StorePath,
+            new SettingsDto(_filesStartFolder, _dockAutoHide, _dockPosition));
 }

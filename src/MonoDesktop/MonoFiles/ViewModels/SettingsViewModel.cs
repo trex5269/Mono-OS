@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MonoDesktop.Core;
 using MonoDesktop.Models;
 using MonoDesktop.Services;
 
@@ -30,6 +31,11 @@ public partial class SettingsViewModel : ObservableObject
         SystemInfoText = $"{systemInfo.WindowsVersion} · {systemInfo.Architecture} · Mono OS {systemInfo.AppVersion}";
         FilesStartFolder = settings.FilesStartFolder;
         DockAutoHide = settings.DockAutoHide;
+        DockPosition = settings.DockPosition;
+        IsDockBottom = DockPosition == DockPosition.Bottom;
+        IsDockTop = DockPosition == DockPosition.Top;
+        IsDockLeft = DockPosition == DockPosition.Left;
+        IsDockRight = DockPosition == DockPosition.Right;
     }
 
     // Тема: три радио
@@ -53,6 +59,13 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private bool _dockAutoHide = true;
 
+    /// <summary>
+    /// Край экрана для Dock (Stage 13.1). Четыре радио: снизу/сверху/слева/справа.
+    /// Изменение применяется сразу и сохраняется.
+    /// </summary>
+    [ObservableProperty]
+    private DockPosition _dockPosition = DockPosition.Bottom;
+
     /// <summary>Системная информация.</summary>
     public string SystemInfoText { get; }
 
@@ -67,6 +80,14 @@ public partial class SettingsViewModel : ObservableObject
         IsDarkMode = _themeService.CurrentTheme == Theme.Dark;
         FilesStartFolder = _settings.FilesStartFolder;
         DockAutoHide = _settings.DockAutoHide;
+        DockPosition = _settings.DockPosition;
+
+        // Радио-кнопки выставляются явно: OnDockPositionChanged не сработает,
+        // если значение не изменилось (например, повторное открытие Settings).
+        IsDockBottom = DockPosition == DockPosition.Bottom;
+        IsDockTop = DockPosition == DockPosition.Top;
+        IsDockLeft = DockPosition == DockPosition.Left;
+        IsDockRight = DockPosition == DockPosition.Right;
 
         // Уведомление о самовосстановлении файлов данных (Stage 8.4.4).
         if (_recovery.HasNotices)
@@ -79,6 +100,52 @@ public partial class SettingsViewModel : ObservableObject
     {
         // Сохраняется сразу: настройка вступает в силу без «Применить».
         _settings.DockAutoHide = value;
+    }
+
+    partial void OnDockPositionChanged(DockPosition value)
+    {
+        // Сохраняется сразу; оболочка перестраивает Dock по событию сервиса.
+        _settings.DockPosition = value;
+
+        // Радио-кнопки связаны с этими флагами: держим их в согласии с моделью.
+        IsDockBottom = value == DockPosition.Bottom;
+        IsDockTop = value == DockPosition.Top;
+        IsDockLeft = value == DockPosition.Left;
+        IsDockRight = value == DockPosition.Right;
+    }
+
+    // ================== Положение Dock (Stage 13.1) ==================
+
+    [ObservableProperty]
+    private bool _isDockBottom = true;
+
+    [ObservableProperty]
+    private bool _isDockTop;
+
+    [ObservableProperty]
+    private bool _isDockLeft;
+
+    [ObservableProperty]
+    private bool _isDockRight;
+
+    partial void OnIsDockBottomChanged(bool value)
+    {
+        if (value) DockPosition = DockPosition.Bottom;
+    }
+
+    partial void OnIsDockTopChanged(bool value)
+    {
+        if (value) DockPosition = DockPosition.Top;
+    }
+
+    partial void OnIsDockLeftChanged(bool value)
+    {
+        if (value) DockPosition = DockPosition.Left;
+    }
+
+    partial void OnIsDockRightChanged(bool value)
+    {
+        if (value) DockPosition = DockPosition.Right;
     }
 
     partial void OnIsSystemModeChanged(bool value)

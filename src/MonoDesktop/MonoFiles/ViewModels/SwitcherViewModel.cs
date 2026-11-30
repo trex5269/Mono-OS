@@ -63,14 +63,23 @@ public sealed class SwitcherTileItem
             ? Microsoft.UI.Xaml.Visibility.Collapsed
             : Microsoft.UI.Xaml.Visibility.Visible;
 
-    public Microsoft.UI.Xaml.Visibility GlyphVisibility
-        => Icon is null && IsMonoApp && Glyph.Length > 0
+    /// <summary>Mono Web: фирменный векторный знак вместо глифа (Stage 13.4).</summary>
+    public bool IsMonoWeb => string.Equals(
+        AppId, MonoDesktop.Core.MonoAppCatalog.BrowserId, StringComparison.OrdinalIgnoreCase);
+
+    public Microsoft.UI.Xaml.Visibility MonoWebVisibility
+        => IsMonoWeb
             ? Microsoft.UI.Xaml.Visibility.Visible
             : Microsoft.UI.Xaml.Visibility.Collapsed;
 
-    /// <summary>Монограмма — только когда нет ни иконки, ни глифа.</summary>
+    public Microsoft.UI.Xaml.Visibility GlyphVisibility
+        => Icon is null && IsMonoApp && Glyph.Length > 0 && !IsMonoWeb
+            ? Microsoft.UI.Xaml.Visibility.Visible
+            : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    /// <summary>Монограмма — когда нет ни иконки, ни глифа, ни знака.</summary>
     public Microsoft.UI.Xaml.Visibility FallbackVisibility
-        => Icon is null && !(IsMonoApp && Glyph.Length > 0)
+        => Icon is null && !(IsMonoApp && Glyph.Length > 0) && !IsMonoWeb
             ? Microsoft.UI.Xaml.Visibility.Visible
             : Microsoft.UI.Xaml.Visibility.Collapsed;
 }

@@ -52,7 +52,7 @@ public sealed class LaunchPathInfoTests
     [Fact]
     public void Mono_app_uses_catalog_name()
     {
-        Assert.Equal("Браузер", LaunchPathInfo.DisplayName(MonoAppCatalog.BrowserId));
+        Assert.Equal("Mono Web", LaunchPathInfo.DisplayName(MonoAppCatalog.BrowserId));
     }
 
     /// <summary>Из shell:-пути иконку извлечь нельзя — каталог даёт PNG.</summary>

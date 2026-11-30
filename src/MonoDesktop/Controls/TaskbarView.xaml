@@ -6,305 +6,328 @@
     xmlns:design="using:MonoDesktop.Design"
     xmlns:vm="using:MonoDesktop.ViewModels">
 
-  <Border
-      Background="{ThemeResource MonoSurface1Brush}"
-      BorderBrush="{ThemeResource MonoHairline1Brush}"
-      BorderThickness="0,1,0,0"
-      Padding="12,8">
-    <Grid ColumnSpacing="8">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="Auto"/>
-      </Grid.ColumnDefinitions>
+  <!-- ================================================================
+       MONO DOCK — LIQUID GLASS (Stage 13.2)
 
-      <!-- Кнопка Mono (старт-меню) -->
-      <Button
-          Grid.Column="0"
-          UseSystemFocusVisuals="False"
-          Background="Transparent"
-          BorderThickness="0"
-          Padding="8,6"
-          AutomationProperties.Name="Mono">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Border
-              Width="28" Height="28"
+       Плавающая стеклянная капсула. Объём собран слоями внутри одной
+       Grid, потому что Border держит только один Background:
+
+         1. MonoGlassCapsule  — корпус (полупрозрачное стекло) + окантовка
+         2. блик              — верхняя четверть светлее (отражение света)
+         3. внутреннее свечение — тонкая линия у верхней кромки (толщина стекла)
+
+       Ориентация переключается из кода (Bottom/Top/Left/Right): у
+       вертикального Dock содержимое идёт колонкой, блик разворачивается
+       на левую грань. Всё остальное — одна и та же геометрия.
+       ================================================================ -->
+  <Border x:Name="Capsule"
+          Style="{StaticResource MonoGlassCapsule}"
+          Padding="10">
+    <Grid>
+      <!-- 2. Верхний блик: свет падает сверху. Яркая полоса у самой кромки
+           + мягкое угасание — именно это читается как «толщина стекла». -->
+      <Border x:Name="Sheen"
+              Background="{ThemeResource MonoGlassSheenBrush}"
               CornerRadius="{StaticResource MonoRadiusPill}"
-              Background="{ThemeResource MonoAccentBrush}">
-            <TextBlock
-                Text="M"
-                Foreground="{ThemeResource MonoAccentTextBrush}"
-                FontSize="14" FontWeight="Bold"
-                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </Border>
-          <TextBlock
-              Text="Mono"
-              FontSize="14" FontWeight="SemiBold"
-              Foreground="{ThemeResource MonoText1Brush}"
-              VerticalAlignment="Center"/>
-          <!-- Stage 8.3.4: индикатор активного безопасного режима -->
-          <Border
-              Visibility="{x:Bind ViewModel.SafeModeVisibility, Mode=OneWay}"
-              Background="{ThemeResource MonoSurface3Brush}"
-              BorderBrush="{ThemeResource MonoHairline1Brush}"
-              BorderThickness="1"
-              CornerRadius="4"
-              Padding="6,2"
-              VerticalAlignment="Center">
-            <TextBlock
-                Text="SAFE"
-                FontSize="10" FontWeight="SemiBold"
-                Foreground="{ThemeResource MonoText2Brush}"/>
-          </Border>
-        </StackPanel>
-        <Button.Flyout>
-          <MenuFlyout>
-            <MenuFlyoutItem Text="Рабочий стол" Click="OnDesktopClick"/>
-            <MenuFlyoutSeparator/>
-            <MenuFlyoutItem
-                Text="{x:Bind ViewModel.FullScreenMenuText, Mode=OneWay}"
-                Command="{x:Bind ViewModel.ToggleFullScreenCommand}"/>
-            <MenuFlyoutSeparator/>
-            <MenuFlyoutItem Text="Приложения" Click="OnAppsClick"/>
-            <MenuFlyoutItem Text="Калькулятор" Click="OnCalculatorClick"/>
-            <MenuFlyoutItem Text="Заметки" Click="OnNotesClick"/>
-            <MenuFlyoutItem Text="Браузер" Click="OnBrowserClick"/>
-            <MenuFlyoutItem Text="Файлы" Click="OnFilesClick"/>
-            <!-- Свитчер доступен не только по Ctrl+Alt+T: обработчик
-                 OnSwitcherClick существовал, но пункта меню не было — вход
-                 в переключатель окон отсутствовал в UI (Stage 12.5). -->
-            <MenuFlyoutItem Text="Переключить окна" Click="OnSwitcherClick"/>
-            <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
-            <MenuFlyoutItem Text="Настройки" Click="OnSettingsClick"/>
-          </MenuFlyout>
-        </Button.Flyout>
-      </Button>
+              IsHitTestVisible="False"
+              Margin="1"/>
 
-      <!-- QuickLaunch: Приложения + Файлы + Полоса окон -->
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-        <Button
-            UseSystemFocusVisuals="False"
-            Background="Transparent"
-            BorderThickness="0"
-            Padding="6"
-            AutomationProperties.Name="Приложения"
-            design:HoverScale.Factor="1.08"
-            Click="OnAppsClick">
-          <Border
-              Width="28" Height="28"
-              CornerRadius="{StaticResource MonoRadiusS}"
-              Background="{ThemeResource MonoSurface3Brush}"
-              BorderBrush="{ThemeResource MonoHairline1Brush}"
-              BorderThickness="1">
-            <TextBlock
-                Text="&#xE71D;"
-                FontFamily="Segoe MDL2 Assets"
-                FontSize="14"
-                Foreground="{ThemeResource MonoText1Brush}"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"/>
-          </Border>
-        </Button>
-        <Button
-            UseSystemFocusVisuals="False"
-            Background="Transparent"
-            BorderThickness="0"
-            Padding="6"
-            AutomationProperties.Name="Файлы"
-            design:HoverScale.Factor="1.08"
-            Click="OnFilesClick">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Border
-                Width="28" Height="28"
-                CornerRadius="{StaticResource MonoRadiusS}"
-                Background="{ThemeResource MonoSurface3Brush}"
-                BorderBrush="{ThemeResource MonoHairline1Brush}"
-                BorderThickness="1">
-              <TextBlock
-                  Text="&#xE8B7;"
-                  FontFamily="Segoe MDL2 Assets"
-                  FontSize="14"
-                  Foreground="{ThemeResource MonoText1Brush}"
-                  HorizontalAlignment="Center"
-                  VerticalAlignment="Center"/>
+      <!-- 3. Нижнее отражение: тёмная полоса у нижней кромки. Без неё
+           капсула выглядит плоско залитой, а не объёмной. -->
+      <Border x:Name="BottomReflection"
+              CornerRadius="{StaticResource MonoRadiusPill}"
+              IsHitTestVisible="False"
+              Margin="1">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#00000000" Offset="0.62"/>
+            <GradientStop Color="#0FFFFFFF" Offset="0.88"/>
+            <GradientStop Color="#2EFFFFFF" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
+
+      <!-- 4. Верхняя внутренняя линия: тонкий светлый штрих под окантовкой -->
+      <Border x:Name="InnerGlow"
+              Background="{ThemeResource MonoGlassInnerGlowBrush}"
+              CornerRadius="{StaticResource MonoRadiusPill}"
+              IsHitTestVisible="False"
+              Margin="2"
+              Height="14"
+              VerticalAlignment="Top"
+              Opacity="0.85"/>
+
+      <!-- Содержимое капсулы: три группы, порядок/ориентация — из кода.
+           Ширина капсулы — по содержимому (Auto), а не на весь экран:
+           иначе премиальная «капсула» превращается в полосу во всю ширину. -->
+      <Grid x:Name="ContentHost" ColumnSpacing="12" RowSpacing="10"
+            HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Кнопка Mono (старт-меню): монограмма без плитки — на стекле -->
+        <Button x:Name="MonoButton"
+                Style="{StaticResource MonoDockButton}"
+                CornerRadius="{StaticResource MonoRadiusPill}"
+                Padding="9,7"
+                AutomationProperties.Name="Mono">
+          <StackPanel Orientation="Horizontal" Spacing="9">
+            <Border Width="30" Height="30"
+                    CornerRadius="{StaticResource MonoRadiusPill}"
+                    Background="{ThemeResource MonoAccentBrush}">
+              <TextBlock Text="M"
+                         Foreground="{ThemeResource MonoAccentTextBrush}"
+                         FontSize="16" FontWeight="Bold"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
-            <TextBlock
-                Text="Файлы"
-                FontSize="13"
-                Foreground="{ThemeResource MonoText2Brush}"
-                VerticalAlignment="Center"/>
+            <TextBlock x:Name="MonoWordmark"
+                       Text="Mono"
+                       FontSize="15" FontWeight="SemiBold"
+                       Foreground="{ThemeResource MonoText1Brush}"
+                       VerticalAlignment="Center"/>
+            <!-- Stage 8.3.4: индикатор активного безопасного режима -->
+            <Border Visibility="{x:Bind ViewModel.SafeModeVisibility, Mode=OneWay}"
+                    Background="{ThemeResource MonoSurface3Brush}"
+                    BorderBrush="{ThemeResource MonoHairline1Brush}"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="6,2"
+                    VerticalAlignment="Center">
+              <TextBlock Text="SAFE"
+                         FontSize="10" FontWeight="SemiBold"
+                         Foreground="{ThemeResource MonoText2Brush}"/>
+            </Border>
           </StackPanel>
+          <Button.Flyout>
+            <MenuFlyout>
+              <MenuFlyoutItem Text="Рабочий стол" Click="OnDesktopClick"/>
+              <MenuFlyoutSeparator/>
+              <MenuFlyoutItem
+                  Text="{x:Bind ViewModel.FullScreenMenuText, Mode=OneWay}"
+                  Command="{x:Bind ViewModel.ToggleFullScreenCommand}"/>
+              <MenuFlyoutSeparator/>
+              <MenuFlyoutItem Text="Приложения" Click="OnAppsClick"/>
+              <MenuFlyoutItem Text="Калькулятор" Click="OnCalculatorClick"/>
+              <MenuFlyoutItem Text="Заметки" Click="OnNotesClick"/>
+              <MenuFlyoutItem Text="Mono Web" Click="OnBrowserClick"/>
+              <MenuFlyoutItem Text="Файлы" Click="OnFilesClick"/>
+              <MenuFlyoutSeparator/>
+              <MenuFlyoutItem Text="Переключить окна" Click="OnSwitcherClick"/>
+              <MenuFlyoutItem Text="О программе" Click="OnAboutClick"/>
+              <MenuFlyoutItem Text="Настройки" Click="OnSettingsClick"/>
+            </MenuFlyout>
+          </Button.Flyout>
         </Button>
 
-        <!-- Полоса открытых окон и закреплений -->
-        <ItemsControl
-            ItemsSource="{x:Bind ViewModel.Windows, Mode=OneWay}"
-            VerticalAlignment="Center">
-          <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate>
-              <StackPanel Orientation="Horizontal" Spacing="6"/>
-            </ItemsPanelTemplate>
-          </ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="vm:DockChipItem">
-              <Button
-                  Width="44" Height="34" Padding="0"
-                  Background="Transparent" BorderThickness="0"
-                  UseSystemFocusVisuals="False"
-                  AutomationProperties.Name="{x:Bind Name}"
-                  ToolTipService.ToolTip="{x:Bind Name}"
-                  design:HoverScale.Factor="1.06"
-                  Click="OnWindowButtonClick">
-                <Grid Width="36" Height="26" CornerRadius="6"
-                      Background="{ThemeResource MonoSurface3Brush}"
-                      BorderBrush="{ThemeResource MonoHairline1Brush}"
-                      BorderThickness="1">
-                  <Image
-                      Source="{x:Bind Icon, Mode=OneWay}"
-                      Width="18" Height="18"
-                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                      Visibility="{x:Bind IconVisibility, Mode=OneWay}"/>
-                  <TextBlock
-                      Text="{x:Bind Glyph}"
-                      FontFamily="Segoe MDL2 Assets"
-                      FontSize="13"
-                      Foreground="{ThemeResource MonoText1Brush}"
-                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                      Visibility="{x:Bind GlyphVisibility, Mode=OneWay}"/>
-                  <TextBlock
-                      Text="{x:Bind Initial}"
-                      FontSize="12" FontWeight="SemiBold"
-                      Foreground="{ThemeResource MonoText1Brush}"
-                      HorizontalAlignment="Center" VerticalAlignment="Center"
-                      Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"/>
-                  <Rectangle
-                      Height="2" Width="18" RadiusX="1" RadiusY="1"
-                      Fill="{ThemeResource MonoText2Brush}"
-                      VerticalAlignment="Bottom" Margin="0,0,0,2"
-                      Visibility="{x:Bind InactiveIndicatorVisibility, Mode=OneWay}"/>
-                  <Rectangle
-                      Height="2" Width="18" RadiusX="1" RadiusY="1"
-                      Fill="{ThemeResource MonoAccentBrush}"
-                      VerticalAlignment="Bottom" Margin="0,0,0,2"
-                      Visibility="{x:Bind ActiveIndicatorVisibility, Mode=OneWay}"/>
-                </Grid>
-                <Button.ContextFlyout>
-                  <MenuFlyout Opening="OnChipMenuOpening">
-                    <MenuFlyoutItem Text="Открыть" Click="OnWindowLaunchClick"/>
-                    <MenuFlyoutItem Text="Закрепить" Click="OnWindowPinClick"/>
-                    <MenuFlyoutItem Text="Открепить" Click="OnWindowUnpinClick"/>
-                    <MenuFlyoutSeparator/>
-                    <MenuFlyoutItem Text="Свернуть" Click="OnWindowMinimizeClick"/>
-                    <MenuFlyoutItem Text="Развернуть" Click="OnWindowMaximizeClick"/>
-                    <MenuFlyoutSeparator/>
-                    <MenuFlyoutItem Text="Закрыть" Click="OnWindowCloseClick"/>
-                  </MenuFlyout>
-                </Button.ContextFlyout>
-              </Button>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
+        <!-- Полоса приложений: Приложения + Файлы + окна/закрепления.
+             Stage 13.5 (по референсу): иконки лежат ПРЯМО на стекле — без
+             плиток-обёрток и рамок. Состояние наведения даёт стеклянная
+             подложка MonoDockButton, как подсветка иконки в macOS-доке. -->
+        <StackPanel x:Name="AppStrip"
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center">
+          <Button Style="{StaticResource MonoDockButton}"
+                  Width="52" Height="52"
+                  CornerRadius="{StaticResource MonoRadiusL}"
+                  AutomationProperties.Name="Приложения"
+                  ToolTipService.ToolTip="Все приложения"
+                  design:HoverScale.Factor="1.08"
+                  Click="OnAppsClick">
+            <TextBlock Text="&#xE71D;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                       Foreground="{ThemeResource MonoText1Brush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Button>
 
-      <!-- Правая часть: трей, темы и часы -->
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-        <!-- Трей: громкость, сеть, язык -->
-        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <Button
-              Width="30" Height="28" Padding="0"
-              Background="Transparent" BorderThickness="0"
-              UseSystemFocusVisuals="False"
-              AutomationProperties.Name="Звук">
-            <TextBlock
-                Text="{x:Bind ViewModel.VolumeGlyph, Mode=OneWay}"
-                FontFamily="Segoe MDL2 Assets"
-                FontSize="13"
-                Foreground="{ThemeResource MonoText1Brush}"
-                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <Button Style="{StaticResource MonoDockButton}"
+                  Width="52" Height="52"
+                  CornerRadius="{StaticResource MonoRadiusL}"
+                  AutomationProperties.Name="Файлы"
+                  ToolTipService.ToolTip="Mono Files"
+                  design:HoverScale.Factor="1.08"
+                  Click="OnFilesClick">
+            <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                       Foreground="{ThemeResource MonoText1Brush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Button>
+
+          <!-- Разделитель между системными кнопками и приложениями -->
+          <Border x:Name="StripDivider" Width="1" Height="28"
+                  Background="{ThemeResource MonoGlassEdgeBrush}"
+                  Margin="4,0"
+                  Opacity="0.6"/>
+
+          <ItemsControl x:Name="AppsControl"
+                        ItemsSource="{x:Bind ViewModel.Windows, Mode=OneWay}"
+                        VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel x:Name="DockItemsPanel" Orientation="Horizontal" Spacing="6"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DockChipItem">
+                <Button
+                    Width="56" Height="56" Padding="0"
+                    Style="{StaticResource MonoDockButton}"
+                    CornerRadius="{StaticResource MonoRadiusL}"
+                    AutomationProperties.Name="{x:Bind Name}"
+                    ToolTipService.ToolTip="{x:Bind Name}"
+                    design:HoverScale.Factor="1.10"
+                    Click="OnWindowButtonClick">
+                  <!-- Stage 13.5 (референс): иконка лежит прямо на стекле
+                       капсулы, без плитки-обёртки. Размер 40 DIP ≈ 59%
+                       высоты капсулы — как в референсном доке. Индикатор
+                       работы — точка снизу, не выходит за кнопку. -->
+                  <Grid Width="52" Height="52">
+                    <Image
+                        Source="{x:Bind Icon, Mode=OneWay}"
+                        Width="38" Height="38"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{x:Bind IconVisibility, Mode=OneWay}"/>
+                    <TextBlock
+                        Text="{x:Bind Glyph}"
+                        FontFamily="Segoe MDL2 Assets"
+                        FontSize="24"
+                        Foreground="{ThemeResource MonoText1Brush}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{x:Bind GlyphVisibility, Mode=OneWay}"/>
+                    <!-- Stage 13.4: фирменный знак Mono Web (вектор, тема-зависимый) -->
+                    <controls:MonoWebIcon
+                        Size="32"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{x:Bind MonoWebVisibility, Mode=OneWay}"/>
+                    <TextBlock
+                        Text="{x:Bind Initial}"
+                        FontSize="20" FontWeight="SemiBold"
+                        Foreground="{ThemeResource MonoText1Brush}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"/>
+
+                    <!-- Индикатор работы: капсула-точка у нижней кромки -->
+                    <Border Width="16" Height="3" CornerRadius="2"
+                            Background="{ThemeResource MonoText2Brush}"
+                            VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                            Margin="0,0,0,5"
+                            Opacity="0.9"
+                            Visibility="{x:Bind InactiveIndicatorVisibility, Mode=OneWay}"/>
+                    <Border Width="24" Height="4" CornerRadius="2"
+                            Background="{ThemeResource MonoAccentBrush}"
+                            VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                            Margin="0,0,0,4"
+                            Visibility="{x:Bind ActiveIndicatorVisibility, Mode=OneWay}"/>
+                  </Grid>
+                  <Button.ContextFlyout>
+                    <MenuFlyout Opening="OnChipMenuOpening">
+                      <MenuFlyoutItem Text="Открыть" Click="OnWindowLaunchClick"/>
+                      <MenuFlyoutItem Text="Закрепить" Click="OnWindowPinClick"/>
+                      <MenuFlyoutItem Text="Открепить" Click="OnWindowUnpinClick"/>
+                      <MenuFlyoutSeparator/>
+                      <MenuFlyoutItem Text="Свернуть" Click="OnWindowMinimizeClick"/>
+                      <MenuFlyoutItem Text="Развернуть" Click="OnWindowMaximizeClick"/>
+                      <MenuFlyoutSeparator/>
+                      <MenuFlyoutItem Text="Закрыть" Click="OnWindowCloseClick"/>
+                    </MenuFlyout>
+                  </Button.ContextFlyout>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- Правая часть: трей, тема, часы -->
+        <StackPanel x:Name="StatusStrip"
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="10"
+                    VerticalAlignment="Center">
+          <Button Style="{StaticResource MonoDockButton}"
+                  Width="38" Height="38"
+                  CornerRadius="{StaticResource MonoRadiusL}"
+                  AutomationProperties.Name="Звук"
+                  ToolTipService.ToolTip="Громкость">
+            <TextBlock Text="{x:Bind ViewModel.VolumeGlyph, Mode=OneWay}"
+                       FontFamily="Segoe MDL2 Assets" FontSize="16"
+                       Foreground="{ThemeResource MonoText1Brush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
             <Button.Flyout>
               <Flyout Placement="Top" Opening="OnVolumeFlyoutOpening">
                 <StackPanel Width="240" Spacing="14" Margin="0,4">
                   <TextBlock Text="Громкость" Style="{StaticResource MonoLabel}"/>
-                  <Slider
-                      x:Name="VolumeSlider"
-                      Minimum="0" Maximum="100" StepFrequency="1"
-                      ValueChanged="OnVolumeSliderChanged"/>
+                  <Slider x:Name="VolumeSlider"
+                          Minimum="0" Maximum="100" StepFrequency="1"
+                          ValueChanged="OnVolumeSliderChanged"/>
                   <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <controls:MonoSwitch IsOn="{x:Bind ViewModel.IsMuted, Mode=TwoWay}"/>
-                    <TextBlock
-                        Text="Без звука"
-                        FontSize="13"
-                        Foreground="{ThemeResource MonoText1Brush}"
-                        VerticalAlignment="Center"/>
+                    <TextBlock Text="Без звука" FontSize="13"
+                               Foreground="{ThemeResource MonoText1Brush}"
+                               VerticalAlignment="Center"/>
                   </StackPanel>
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
           </Button>
-          <Button
-              Width="30" Height="28" Padding="0"
-              Background="Transparent" BorderThickness="0"
-              UseSystemFocusVisuals="False"
-              AutomationProperties.Name="Сеть"
-              ToolTipService.ToolTip="{x:Bind ViewModel.NetworkText, Mode=OneWay}">
-            <TextBlock
-                Text="{x:Bind ViewModel.NetworkGlyph, Mode=OneWay}"
-                FontFamily="Segoe MDL2 Assets"
-                FontSize="13"
-                Foreground="{ThemeResource MonoText1Brush}"
-                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+          <Button Style="{StaticResource MonoDockButton}"
+                  Width="38" Height="38"
+                  CornerRadius="{StaticResource MonoRadiusL}"
+                  AutomationProperties.Name="Сеть"
+                  ToolTipService.ToolTip="{x:Bind ViewModel.NetworkText, Mode=OneWay}">
+            <TextBlock Text="{x:Bind ViewModel.NetworkGlyph, Mode=OneWay}"
+                       FontFamily="Segoe MDL2 Assets" FontSize="16"
+                       Foreground="{ThemeResource MonoText1Brush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
             <Button.Flyout>
               <Flyout Placement="Top">
                 <StackPanel Width="240" Spacing="8" Margin="0,4">
                   <TextBlock Text="Сеть" Style="{StaticResource MonoLabel}"/>
-                  <TextBlock
-                      Text="{x:Bind ViewModel.NetworkText, Mode=OneWay}"
-                      Style="{StaticResource MonoBody}"
-                      Foreground="{ThemeResource MonoText1Brush}"
-                      TextWrapping="Wrap"/>
+                  <TextBlock Text="{x:Bind ViewModel.NetworkText, Mode=OneWay}"
+                             Style="{StaticResource MonoBody}"
+                             Foreground="{ThemeResource MonoText1Brush}"
+                             TextWrapping="Wrap"/>
                 </StackPanel>
               </Flyout>
             </Button.Flyout>
           </Button>
-          <TextBlock
-              Text="{x:Bind ViewModel.LanguageText, Mode=OneWay}"
-              FontSize="12"
-              MinWidth="34" TextAlignment="Center"
-              Foreground="{ThemeResource MonoText2Brush}"
-              VerticalAlignment="Center"/>
+
+          <TextBlock Text="{x:Bind ViewModel.LanguageText, Mode=OneWay}"
+                     FontSize="13" MinWidth="32" TextAlignment="Center"
+                     Foreground="{ThemeResource MonoText2Brush}"
+                     VerticalAlignment="Center"/>
+
+          <!-- Stage 13.3: фирменный стеклянный переключатель Light/Dark -->
+          <controls:ThemeSwitch x:Name="ThemeToggle"
+                                IsDark="{x:Bind ViewModel.IsDarkTheme, Mode=TwoWay}"/>
+
+          <Button Style="{StaticResource MonoDockButton}"
+                  Padding="8,4"
+                  AutomationProperties.Name="Часы и календарь"
+                  ToolTipService.ToolTip="Быстрые настройки и календарь"
+                  Click="OnClockClick">
+            <StackPanel x:Name="ClockText" Spacing="1">
+              <TextBlock Text="{x:Bind ViewModel.CurrentTime, Mode=OneWay}"
+                         FontSize="15" FontWeight="SemiBold"
+                         FontFamily="{StaticResource MonoFont}"
+                         Foreground="{ThemeResource MonoText1Brush}"
+                         HorizontalAlignment="Right"/>
+              <TextBlock Text="{x:Bind ViewModel.CurrentDate, Mode=OneWay}"
+                         Style="{StaticResource MonoCaption}"
+                         FontSize="11"
+                         HorizontalAlignment="Right"/>
+            </StackPanel>
+          </Button>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="10">
-          <TextBlock
-              Text="{x:Bind ViewModel.ThemeCaption, Mode=OneWay}"
-              FontSize="12"
-              Foreground="{ThemeResource MonoText2Brush}"
-              VerticalAlignment="Center"/>
-          <controls:MonoSwitch IsOn="{x:Bind ViewModel.IsDarkTheme, Mode=TwoWay}"/>
-        </StackPanel>
-        <Button
-            UseSystemFocusVisuals="False"
-            Background="Transparent"
-            BorderThickness="0"
-            Padding="8,4"
-            CornerRadius="{StaticResource MonoRadiusS}"
-            AutomationProperties.Name="Часы и календарь"
-            ToolTipService.ToolTip="Быстрые настройки и календарь"
-            Click="OnClockClick">
-          <StackPanel Spacing="2">
-            <TextBlock
-                Text="{x:Bind ViewModel.CurrentTime, Mode=OneWay}"
-                FontSize="15" FontWeight="SemiBold"
-                FontFamily="{StaticResource MonoFont}"
-                Foreground="{ThemeResource MonoText1Brush}"
-                HorizontalAlignment="Right"/>
-            <TextBlock
-                Text="{x:Bind ViewModel.CurrentDate, Mode=OneWay}"
-                Style="{StaticResource MonoCaption}"
-                FontSize="11"
-                HorizontalAlignment="Right"/>
-          </StackPanel>
-        </Button>
-      </StackPanel>
+      </Grid>
     </Grid>
   </Border>
 </UserControl>

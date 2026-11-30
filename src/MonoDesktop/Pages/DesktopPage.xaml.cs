@@ -94,6 +94,52 @@ public sealed partial class DesktopPage : Page
         }
     }
 
+    /// <summary>
+    /// Показ только применимых пунктов меню (Stage 13.6): «Закрепить в Dock»
+    /// имеет смысл для незакреплённого, «Открепить» — для закреплённого.
+    /// Видимость решается здесь, а не x:Bind: биндинги в ContextFlyout
+    /// ломают XAML-компилятор WinAppSDK 2.7 (WMC9999).
+    /// </summary>
+    private void OnIconMenuOpening(object sender, object e)
+    {
+        if (sender is not MenuFlyout menu
+            || (menu.Target as FrameworkElement)?.DataContext is not DesktopIconItem icon)
+        {
+            return;
+        }
+
+        var pinned = App.Services.GetRequiredService<Services.DockService>()
+            .IsPinned(icon.Shortcut.Target);
+
+        foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
+        {
+            item.Visibility = item.Text switch
+            {
+                "Закрепить в Dock" => pinned ? Visibility.Collapsed : Visibility.Visible,
+                "Открепить от Dock" => pinned ? Visibility.Visible : Visibility.Collapsed,
+                _ => Visibility.Visible,
+            };
+        }
+    }
+
+    /// <summary>Закрепление ярлыка рабочего стола в Dock.</summary>
+    private void OnIconPinDockClick(object sender, RoutedEventArgs e)
+    {
+        if (IconFrom(sender) is { } icon)
+        {
+            ViewModel.PinToDock(icon);
+        }
+    }
+
+    /// <summary>Открепление ярлыка рабочего стола из Dock.</summary>
+    private void OnIconUnpinDockClick(object sender, RoutedEventArgs e)
+    {
+        if (IconFrom(sender) is { } icon)
+        {
+            ViewModel.UnpinFromDock(icon);
+        }
+    }
+
     private static DesktopIconItem? IconFrom(object sender)
         => (sender as FrameworkElement)?.DataContext as DesktopIconItem;
 

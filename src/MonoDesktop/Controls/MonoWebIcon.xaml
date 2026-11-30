@@ -1,0 +1,54 @@
+<UserControl
+    x:Class="MonoDesktop.Controls.MonoWebIcon"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- ================================================================
+       MONO WEB ICON (Stage 13.4)
+
+       Фирменный знак: стилизованная «M» из двух наклонных лучей, замкнутая
+       в орбиту — одновременно буква бренда и намёк на глобус/орбиту сети.
+       Внутри орбиты — точка (узел), читаемая даже в 16 px.
+
+       Геометрия задана в координатах 64×64 и масштабируется свойством
+       Size, поэтому одинаково выглядит в Dock (20 DIP), Launcher (32 DIP)
+       и на рабочем столе (44 DIP). Заливка — текущий цвет текста темы,
+       поэтому иконка работает и в Light, и в Dark без отдельных ассетов.
+       ================================================================ -->
+  <Viewbox x:Name="Scaler" Stretch="Uniform">
+    <Canvas Width="64" Height="64">
+      <!-- Орбита: разомкнутое кольцо — «сеть вокруг» -->
+      <Path x:Name="Orbit"
+            Stroke="{ThemeResource MonoText1Brush}"
+            StrokeThickness="3.4"
+            StrokeStartLineCap="Round"
+            StrokeEndLineCap="Round"
+            Opacity="0.55"
+            Data="M32,7 A25,25 0 1,1 12.5,51.6"/>
+
+      <!-- Стилизованная M: два луча вверх и центральный зубец -->
+      <Path x:Name="LetterM"
+            Stroke="{ThemeResource MonoText1Brush}"
+            StrokeThickness="4.2"
+            StrokeStartLineCap="Round"
+            StrokeEndLineCap="Round"
+            StrokeLineJoin="Round"
+            Data="M18,45 L18,24 L32,38 L46,24 L46,45"/>
+
+      <!-- Узел орбиты: единственная заливка, центр композиции -->
+      <Ellipse x:Name="Node" Canvas.Left="45" Canvas.Top="4"
+               Width="7" Height="7"
+               Fill="{ThemeResource MonoText1Brush}"/>
+
+      <!-- Внутренний блик: тонкая линия по M (толщина «металла») -->
+      <Path x:Name="Highlight"
+            Stroke="{ThemeResource MonoText2Brush}"
+            StrokeThickness="1.1"
+            StrokeStartLineCap="Round"
+            StrokeEndLineCap="Round"
+            StrokeLineJoin="Round"
+            Opacity="0.9"
+            Data="M19.6,41 L19.6,29.5 L32,40.5 L44.4,29.5 L44.4,41"/>
+    </Canvas>
+  </Viewbox>
+</UserControl>

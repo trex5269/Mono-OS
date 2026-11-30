@@ -1,17 +1,29 @@
+using System;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.UI.Xaml;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using MonoDesktop.Core;
 using System.Linq;
 using MonoDesktop.Services;
 using MonoDesktop.ViewModels;
 
 namespace MonoDesktop.Controls;
 
+/// <summary>
+/// Dock Mono (Stage 13.2): плавающая стеклянная капсула с четырьмя
+/// положениями (Bottom/Top/Left/Right).
+///
+/// Раскладка НЕ дублируется в XAML-вариантах: одна разметка, а ориентация
+/// переключается здесь — содержимое становится строкой или колонкой, блик
+/// разворачивается на нужную грань. Так все состояния гарантированно
+/// согласованы между собой, а оболочка управляет только позиционированием.
+/// </summary>
 public sealed partial class TaskbarView : UserControl
 {
     private MonoDesktop.ViewModels.DockChipItem? _contextChip;
+    private DockPosition _position = DockPosition.Bottom;
 
     public TaskbarViewModel ViewModel { get; }
 
@@ -23,6 +35,129 @@ public sealed partial class TaskbarView : UserControl
         InitializeComponent();
 
         Loaded += OnLoaded;
+    }
+
+    /// <summary>Текущее положение Dock (задаёт оболочка из настроек).</summary>
+    public DockPosition Position => _position;
+
+    /// <summary>
+    /// Применяет положение: ориентация содержимого, блик и внутренние отступы.
+    /// Вызывается оболочкой при старте и при смене настройки.
+    /// </summary>
+    public void ApplyPosition(DockPosition position)
+    {
+        _position = position;
+        var horizontal = DockLayout.IsHorizontal(position);
+
+        // Содержимое: строка сверху/снизу, колонка слева/справа.
+        // Значения согласованы с XAML (ColumnSpacing 14, RowSpacing 10).
+        ContentHost.ColumnSpacing = horizontal ? 14 : 0;
+        ContentHost.RowSpacing = horizontal ? 0 : 12;
+
+        // Стекло: блик всегда со стороны света и с той стороны, где у панели грань.
+        ApplySheen(horizontal);
+        ApplyPadding(horizontal);
+        ApplyStrips(horizontal);
+    }
+
+    private void ApplySheen(bool horizontal)
+    {
+        // Свет падает сверху, поэтому у горизонтального Dock блик у верхней
+        // кромки; у вертикального — вдоль внутренней грани (к центру экрана).
+        if (horizontal)
+        {
+            Sheen.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Sheen.VerticalAlignment = VerticalAlignment.Top;
+            Sheen.Height = double.NaN;
+            Sheen.Width = double.NaN;
+            Sheen.Margin = new Thickness(1);
+
+            InnerGlow.HorizontalAlignment = HorizontalAlignment.Stretch;
+            InnerGlow.VerticalAlignment = VerticalAlignment.Top;
+            InnerGlow.Width = double.NaN;
+            // Капсула выросла (~68 DIP): полоса блика ~25% высоты.
+            InnerGlow.Height = 17;
+            InnerGlow.Margin = new Thickness(2, 2, 2, 0);
+
+            BottomReflection.HorizontalAlignment = HorizontalAlignment.Stretch;
+            BottomReflection.VerticalAlignment = VerticalAlignment.Stretch;
+            BottomReflection.Margin = new Thickness(1);
+        }
+        else
+        {
+            // Вертикальная капсула: блик идёт вдоль внутренней грани —
+            // у левого Dock это правая грань (к центру экрана), и наоборот.
+            var innerSide = _position == DockPosition.Left
+                ? HorizontalAlignment.Right
+                : HorizontalAlignment.Left;
+
+            Sheen.HorizontalAlignment = innerSide;
+            Sheen.VerticalAlignment = VerticalAlignment.Stretch;
+            // Вертикальная капсула шире прежней (~68 DIP): блик вдоль грани
+            // пропорционально горизонтальному варианту (~25% толщины).
+            Sheen.Width = 22;
+            Sheen.Height = double.NaN;
+            Sheen.Margin = new Thickness(1);
+
+            InnerGlow.HorizontalAlignment = innerSide;
+            InnerGlow.VerticalAlignment = VerticalAlignment.Stretch;
+            InnerGlow.Width = 13;
+            InnerGlow.Height = double.NaN;
+            InnerGlow.Margin = new Thickness(1);
+
+            BottomReflection.HorizontalAlignment = HorizontalAlignment.Stretch;
+            BottomReflection.VerticalAlignment = VerticalAlignment.Stretch;
+            BottomReflection.Margin = new Thickness(1);
+        }
+    }
+
+    private void ApplyPadding(bool horizontal)
+    {
+        // Единые отступы с XAML-капсулой (Padding="10,9"); у вертикального
+        // Dock оси меняются местами — визуально тот же зазор в любой
+        // ориентации, без двойных отступов (Padding задаётся только здесь
+        // в рантайме, XAML-значение — стартовое для нижнего положения).
+        Capsule.Padding = horizontal
+            ? new Thickness(10, 9, 10, 9)
+            : new Thickness(9, 10, 9, 10);
+    }
+
+    /// <summary>Группы содержимого: сверху/слева — Mono, по центру — приложения, в конце — статус.</summary>
+    private void ApplyStrips(bool horizontal)
+    {
+        if (horizontal)
+        {
+            Grid.SetColumn(MonoButton, 0);
+            Grid.SetRow(MonoButton, 0);
+            Grid.SetColumn(AppStrip, 1);
+            Grid.SetRow(AppStrip, 0);
+            Grid.SetColumn(StatusStrip, 2);
+            Grid.SetRow(StatusStrip, 0);
+
+            AppStrip.Orientation = Orientation.Horizontal;
+            StatusStrip.Orientation = Orientation.Horizontal;
+            MonoWordmark.Visibility = Visibility.Visible;
+            StripDivider.Width = 1;
+            StripDivider.Height = 28;
+            ClockText.Orientation = Orientation.Vertical;
+            return;
+        }
+
+        // Вертикальный Dock: колонка. Wordmark скрыт — капсула уже, «Mono»
+        // остаётся на кнопке-монограмме, как на панели задач macOS.
+        Grid.SetColumn(MonoButton, 0);
+        Grid.SetRow(MonoButton, 0);
+        Grid.SetColumn(AppStrip, 0);
+        Grid.SetRow(AppStrip, 1);
+        Grid.SetColumn(StatusStrip, 0);
+        Grid.SetRow(StatusStrip, 2);
+
+        AppStrip.Orientation = Orientation.Vertical;
+        StatusStrip.Orientation = Orientation.Vertical;
+        MonoWordmark.Visibility = Visibility.Collapsed;
+        StripDivider.Width = 28;
+        StripDivider.Height = 1;
+        ClockText.Orientation = Orientation.Vertical;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)

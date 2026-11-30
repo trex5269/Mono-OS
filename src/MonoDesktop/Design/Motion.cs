@@ -246,4 +246,47 @@ public static class Motion
 
         visual.StartAnimation("Opacity", animation);
     }
+
+    /// <summary>
+    /// Первое появление стеклянной капсулы Dock (Stage 13.7): лёгкий подъём
+    /// снизу с проявлением. Запускается один раз при старте — не на каждом
+    /// показе из автоскрытия, иначе панель «прыгала» бы при каждом наведении.
+    ///
+    /// Сдвиг анимируется через Offset визуала, а не Translation: у Dock есть
+    /// RenderTransform (выезд за край), а Translation у такого элемента
+    /// анимировать нельзя — WinUI бросает «property cannot be animated».
+    /// </summary>
+    public static void AnimateDockEntrance(FrameworkElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+
+        if (!AnimationsEnabled)
+        {
+            return;
+        }
+
+        try
+        {
+            var visual = ElementCompositionPreview.GetElementVisual(element);
+            var compositor = visual.Compositor;
+            var easing = CreateEasing(compositor);
+
+            var opacity = compositor.CreateScalarKeyFrameAnimation();
+            opacity.InsertKeyFrame(0f, 0f);
+            opacity.InsertKeyFrame(1f, 1f, easing);
+            opacity.Duration = TimeSpan.FromMilliseconds(Durations.Normal);
+            visual.StartAnimation("Opacity", opacity);
+
+            var offset = compositor.CreateVector3KeyFrameAnimation();
+            offset.InsertKeyFrame(0f, new Vector3(0f, 10f, 0f));
+            offset.InsertKeyFrame(1f, Vector3.Zero, easing);
+            offset.Duration = TimeSpan.FromMilliseconds(Durations.Normal);
+            visual.StartAnimation("Offset", offset);
+        }
+        catch (Exception)
+        {
+            // Вход — украшение: при недоступности composition-свойства
+            // панель просто появляется сразу, работа Dock не страдает.
+        }
+    }
 }

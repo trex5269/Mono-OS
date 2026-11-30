@@ -39,8 +39,13 @@
               Canvas.Left="{x:Bind IconLeft, Mode=OneWay}"
               Canvas.Top="{x:Bind IconTop, Mode=OneWay}">
             <Grid.ContextFlyout>
-              <MenuFlyout>
+              <MenuFlyout Opening="OnIconMenuOpening">
                 <MenuFlyoutItem Text="Открыть" Click="OnIconOpenClick"/>
+                <MenuFlyoutSeparator/>
+                <!-- Stage 13.6: те же реальные действия, что у чипа Dock —
+                     закрепление/открепление и сворачивание приложения. -->
+                <MenuFlyoutItem Text="Закрепить в Dock" Click="OnIconPinDockClick"/>
+                <MenuFlyoutItem Text="Открепить от Dock" Click="OnIconUnpinDockClick"/>
                 <MenuFlyoutSeparator/>
                 <MenuFlyoutItem Text="Удалить с рабочего стола" Click="OnIconRemoveClick"/>
               </MenuFlyout>
@@ -50,12 +55,15 @@
               <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- Иконка: реальная из кэша, fallback — монограмма -->
+            <!-- Иконка: стеклянная плитка Mono (Stage 13.6) — та же
+                 поверхность, что у Dock: полупрозрачное стекло + световая
+                 окантовка. Реальная PNG из кэша, глиф, фирменный знак или
+                 монограмма выбираются взаимоисключающе. -->
             <Border
-                Width="44" Height="44"
+                Width="46" Height="46"
                 CornerRadius="{StaticResource MonoRadius}"
-                Background="{ThemeResource MonoSurface1Brush}"
-                BorderBrush="{ThemeResource MonoHairline1Brush}"
+                Background="{ThemeResource MonoGlassTileBrush}"
+                BorderBrush="{ThemeResource MonoGlassEdgeBrush}"
                 BorderThickness="1"
                 HorizontalAlignment="Center"
                 design:HoverScale.Factor="1.08">
@@ -72,6 +80,10 @@
                     FontSize="20"
                     Foreground="{ThemeResource MonoText1Brush}"
                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <!-- Stage 13.4: фирменный знак Mono Web на рабочем столе -->
+                <controls:MonoWebIcon Size="28"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Visibility="{x:Bind MonoWebVisibility, Mode=OneWay}"/>
                 <TextBlock
                     Text="{x:Bind Initial}"
                     Visibility="{x:Bind FallbackVisibility, Mode=OneWay}"

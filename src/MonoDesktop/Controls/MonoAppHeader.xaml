@@ -2,71 +2,82 @@
     x:Class="MonoDesktop.Controls.MonoAppHeader"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:MonoDesktop.Controls"
     xmlns:design="using:MonoDesktop.Design">
 
-  <Border Background="{ThemeResource MonoSurface1Brush}"
-          BorderBrush="{ThemeResource MonoHairline1Brush}"
+  <!-- ================================================================
+       MONO APP HEADER — LIQUID GLASS (Stage 13.5)
+
+       Единая шапка встроенных приложений: знак приложения, название,
+       кнопки окна. Отличия от прежней версии:
+        · стеклянная поверхность вместо плоской полосы с границей;
+        · знак приложения в стеклянной плитке; у Mono Web — фирменный вектор;
+        · кнопки окна одного размера, hover — стеклянная подложка;
+        · кнопки «Домой» больше нет: возврат на рабочий стол полностью
+          сохранён через Esc и меню Mono (Stage 13.5), поэтому дублирующая
+          иконка-домик убрана.
+       ================================================================ -->
+  <Border Background="{ThemeResource MonoGlassBodyBrush}"
+          BorderBrush="{ThemeResource MonoGlassEdgeBrush}"
           BorderThickness="0,0,0,1"
-          Padding="16,8">
-    <Grid ColumnSpacing="12">
+          Padding="14,7">
+    <Grid ColumnSpacing="10">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
 
-      <!-- Иконка приложения -->
-      <Border Grid.Column="0" Width="28" Height="28"
+      <!-- Знак приложения: стеклянная плитка -->
+      <Border Grid.Column="0" Width="26" Height="26"
               CornerRadius="{StaticResource MonoRadiusS}"
-              Background="{ThemeResource MonoSurface3Brush}"
-              BorderBrush="{ThemeResource MonoHairline1Brush}"
+              Background="{ThemeResource MonoGlassTileBrush}"
+              BorderBrush="{ThemeResource MonoGlassEdgeBrush}"
               BorderThickness="1"
               VerticalAlignment="Center">
-        <TextBlock x:Name="GlyphText"
-                   FontFamily="Segoe MDL2 Assets" FontSize="14"
-                   Foreground="{ThemeResource MonoText1Brush}"
-                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Grid>
+          <TextBlock x:Name="GlyphText"
+                     FontFamily="Segoe MDL2 Assets" FontSize="13"
+                     Foreground="{ThemeResource MonoText1Brush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <controls:MonoWebIcon x:Name="WebIcon" Size="18"
+                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Visibility="Collapsed"/>
+        </Grid>
       </Border>
 
       <TextBlock x:Name="TitleText" Grid.Column="1"
-                 FontSize="14" FontWeight="SemiBold"
+                 FontSize="13" FontWeight="SemiBold"
                  Foreground="{ThemeResource MonoText1Brush}"
                  VerticalAlignment="Center"
                  TextTrimming="CharacterEllipsis"/>
 
-      <!-- Кнопки управления окном -->
-      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
-        <Button Click="OnHomeClick" Padding="10,6"
-                Background="Transparent" BorderThickness="0"
-                AutomationProperties.Name="На рабочий стол"
-                ToolTipService.ToolTip="На рабочий стол (Esc)"
-                design:HoverScale.Factor="1.06">
-          <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="12"
-                     Foreground="{ThemeResource MonoText1Brush}"/>
-        </Button>
-        <Button Click="OnMinimizeClick" Padding="10,6"
-                Background="Transparent" BorderThickness="0"
+      <!-- Кнопки управления: свернуть, развернуть, закрыть -->
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4"
+                  VerticalAlignment="Center">
+        <Button Click="OnMinimizeClick"
+                Style="{StaticResource MonoWindowButton}"
                 AutomationProperties.Name="Свернуть"
-                ToolTipService.ToolTip="Свернуть"
-                design:HoverScale.Factor="1.06">
+                ToolTipService.ToolTip="Свернуть в Dock"
+                design:HoverScale.Factor="1.04">
           <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="11"
-                     Foreground="{ThemeResource MonoText1Brush}"/>
+                     Foreground="{ThemeResource MonoText2Brush}"/>
         </Button>
-        <Button Click="OnMaximizeClick" Padding="10,6"
-                Background="Transparent" BorderThickness="0"
+        <Button Click="OnMaximizeClick"
+                Style="{StaticResource MonoWindowButton}"
                 AutomationProperties.Name="Развернуть"
                 ToolTipService.ToolTip="Развернуть / восстановить"
-                design:HoverScale.Factor="1.06">
-          <TextBlock Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="11"
-                     Foreground="{ThemeResource MonoText1Brush}"/>
+                design:HoverScale.Factor="1.04">
+          <TextBlock Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                     Foreground="{ThemeResource MonoText2Brush}"/>
         </Button>
-        <Button Click="OnCloseClick" Padding="10,6"
-                Background="Transparent" BorderThickness="0"
+        <Button Click="OnCloseClick"
+                Style="{StaticResource MonoWindowButton}"
                 AutomationProperties.Name="Закрыть"
                 ToolTipService.ToolTip="Закрыть приложение"
-                design:HoverScale.Factor="1.06">
-          <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="11"
-                     Foreground="{ThemeResource MonoText1Brush}"/>
+                design:HoverScale.Factor="1.04">
+          <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                     Foreground="{ThemeResource MonoText2Brush}"/>
         </Button>
       </StackPanel>
     </Grid>

@@ -32,13 +32,22 @@ public partial class AppTileItem : ObservableObject
         => Icon is null ? Visibility.Collapsed : Visibility.Visible;
 
     public bool HasGlyph => string.IsNullOrEmpty(Entry.Glyph) is false;
+
+    /// <summary>Mono Web: вместо глифа рисуется фирменный векторный знак (Stage 13.4).</summary>
+    public bool IsMonoWeb
+        => string.Equals(
+            Entry.Id, MonoDesktop.Core.MonoAppCatalog.BrowserId, StringComparison.OrdinalIgnoreCase);
+
+    public Visibility MonoWebVisibility
+        => IsMonoWeb ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>Глиф вместо монограммы (встроенные приложения Mono).</summary>
     public Visibility GlyphVisibility
-        => Icon is null && HasGlyph ? Visibility.Visible : Visibility.Collapsed;
+        => Icon is null && HasGlyph && !IsMonoWeb ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>Монограмма: только когда нет ни иконки, ни глифа.</summary>
+    /// <summary>Монограмма: нет ни иконки, ни глифа, ни фирменного знака.</summary>
     public Visibility FallbackVisibility
-        => Icon is null && !HasGlyph ? Visibility.Visible : Visibility.Collapsed;
+        => Icon is null && !HasGlyph && !IsMonoWeb ? Visibility.Visible : Visibility.Collapsed;
 
     private static ImageSource? LoadIcon(string iconPath)
     {

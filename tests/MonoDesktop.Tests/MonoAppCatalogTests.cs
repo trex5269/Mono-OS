@@ -172,11 +172,32 @@ public sealed class MonoAppCatalogTests
 
         var chip = Assert.Single(strip);
         Assert.Equal(MonoAppCatalog.BrowserId, chip.LaunchPath);
-        Assert.Equal("Браузер", chip.Name);
+        Assert.Equal("Mono Web", chip.Name);
         Assert.False(chip.IsPinned);
         Assert.True(chip.IsRunning);
         Assert.True(chip.IsActive);
         Assert.Null(chip.WindowKey);
+    }
+
+    /// <summary>
+    /// Stage 13.4: имя встроенного приложения в доке берётся из каталога,
+    /// а не из хранилища закреплений. Иначе старое закрепление «Браузер»
+    /// навсегда перекрывало новое имя Mono Web.
+    /// </summary>
+    [Fact]
+    public void Pinned_builtin_app_uses_catalog_name_not_stored_one()
+    {
+        var strip = DockStripBuilder.Build(
+            new List<PinnedItem>
+            {
+                new(MonoAppCatalog.BrowserId, "Браузер", ""), // имя старой версии
+            },
+            [],
+            foregroundKey: 0);
+
+        var chip = Assert.Single(strip);
+        Assert.Equal("Mono Web", chip.Name);
+        Assert.True(chip.IsPinned);
     }
 
     /// <summary>Свёрнутое приложение остаётся в доке, но не помечено активным.</summary>

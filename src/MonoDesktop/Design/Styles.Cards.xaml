@@ -34,6 +34,53 @@
         <Setter Property="design:Shadow.Elevation" Value="3"/>
     </Style>
 
+    <!-- ================================================================
+         LIQUID GLASS (Stage 13)
+         Стеклянная капсула Dock: полупрозрачный корпус + верхний блик +
+         световая окантовка. Слои накладываются Grid'ом в TaskbarView,
+         потому что Border поддерживает только один фон.
+         ================================================================ -->
+    <Style x:Key="MonoGlassCapsule" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource MonoGlassBodyBrush}"/>
+        <Setter Property="BorderBrush" Value="{ThemeResource MonoGlassEdgeBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource MonoRadiusPill}"/>
+        <Setter Property="design:Shadow.Elevation" Value="3"/>
+    </Style>
+
+    <!-- Значок Dock: стеклянная плитка, одинаковая для закреплённых и запущенных -->
+    <Style x:Key="MonoDockGlyphTile" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource MonoGlassTileBrush}"/>
+        <Setter Property="BorderBrush" Value="{ThemeResource MonoGlassEdgeBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="{StaticResource MonoRadius}"/>
+    </Style>
+
+    <!-- ================================================================
+         Кнопка Dock: прозрачный hitbox без системного хрома Fluent.
+         ВАЖНО: кастомный ControlTemplate с ContentPresenter ЛОМАЕТ x:Bind
+         внутри DataTemplate (элементы ItemTemplate не находят DataContext —
+         плитки в доке оставались пустыми). Поэтому используется обычная
+         кнопка с прозрачным фоном и BorderThickness=0: состояние рисует
+         вложенная стеклянная плитка, а hover даёт HoverScale.
+         ================================================================ -->
+    <Style x:Key="MonoDockButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="UseSystemFocusVisuals" Value="False"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="{StaticResource MonoRadius}"/>
+    </Style>
+
+    <!-- Кнопка управления окном (MonoAppHeader): тот же стиль -->
+    <Style x:Key="MonoWindowButton" TargetType="Button" BasedOn="{StaticResource MonoDockButton}">
+        <Setter Property="Width" Value="34"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="CornerRadius" Value="{StaticResource MonoRadiusS}"/>
+    </Style>
+
     <!-- Клавиша калькулятора: плоская поверхность + тонкая рамка -->
     <Style x:Key="MonoKeyButton" TargetType="Button">
         <Setter Property="Background" Value="{ThemeResource MonoSurface3Brush}"/>

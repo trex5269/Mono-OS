@@ -250,26 +250,32 @@ public sealed partial class ShellWindow : Window
     private bool IsFullScreen
         => AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
 
-    // ================== Dock: автоскрытие (Stage 11.3) ==================
+    // ================== Dock: автоскрытие и положение (Stage 11.3 + 13.2) ==================
 
     private readonly Core.DockVisibilityState _dockState = new();
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _dockHideTimer;
     private bool _dockVisible = true;
     private bool _dockApplied;
     private double _taskbarHeight;
+    private double _taskbarWidth;
+
+    /// <summary>Текущее положение Dock (из настроек).</summary>
+    private DockPosition _dockPosition = DockPosition.Bottom;
 
     /// <summary>
-    /// Подписка на события Dock: настройка, состояние приложения, курсор.
+    /// Подписка на события Dock: настройки, состояние приложения, курсор.
     ///
-    /// Dock — оверлей поверх рабочей области. На рабочем столе он закреплён
-    /// внизу и резервирует место (как панель задач Windows). При открытой
-    /// странице (приложение, Файлы, Настройки) он прячется вниз и появляется
-    /// при наведении на нижнюю кромку — рабочая область получает всю высоту.
+    /// Dock — оверлей поверх рабочей области у выбранного края. На рабочем
+    /// столе он закреплён и резервирует место с этой стороны (как панель
+    /// задач Windows). При открытой странице (приложение, Файлы, Настройки)
+    /// прячется за свой край и появляется при наведении на кромку — рабочая
+    /// область получает всю площадь.
     /// </summary>
     private void InitializeDockAutoHide()
     {
         var settings = App.Services.GetRequiredService<MonoSettingsService>();
         _dockState.AutoHide = settings.DockAutoHide;
+        _dockPosition = settings.DockPosition;
 
         // Смена настройки в Настройках/панели — сразу применяется к Dock.
         settings.PropertyChanged += OnSettingsPropertyChanged;
@@ -291,11 +297,68 @@ public sealed partial class ShellWindow : Window
         _dockState.ReasonChanged += (_, _) => ApplyDockLayout();
 
         Taskbar.SizeChanged += OnTaskbarSizeChanged;
-        Taskbar.Loaded += (_, _) => OnTaskbarSizeChanged(Taskbar, null);
+        Taskbar.Loaded += (_, _) =>
+        {
+            ApplyDockPosition(animate: false);
+            OnTaskbarSizeChanged(Taskbar, null);
+
+            // Однократное появление капсулы при старте (Stage 13.7):
+            // не на каждом выезде из автоскрытия.
+            Design.Motion.AnimateDockEntrance(Taskbar);
+        };
+
+        // Начальное положение применяем до первого расчёта размеров:
+        // капсула должна знать ориентацию, иначе измерится неверно.
+        Taskbar.ApplyPosition(_dockPosition);
 
         UpdateDockAppOpen();
         ApplyDockVisibility(animate: false);
         _dockHideTimer.Start();
+    }
+
+    /// <summary>
+    /// Применяет положение Dock к оболочке: выравнивание капсулы, направление
+    /// выезда, отступ рабочей области. Одна точка для старта и смены настройки.
+    /// </summary>
+    private void ApplyDockPosition(bool animate)
+    {
+        var horizontal = Core.DockLayout.IsHorizontal(_dockPosition);
+        var margin = Core.DockLayout.Margin(_dockPosition);
+
+        Taskbar.ApplyPosition(_dockPosition);
+
+        // Сторона крепления капсулы внутри окна.
+        switch (_dockPosition)
+        {
+            case DockPosition.Bottom:
+                Taskbar.VerticalAlignment = VerticalAlignment.Bottom;
+                Taskbar.HorizontalAlignment = HorizontalAlignment.Center;
+                Taskbar.Margin = new Thickness(margin, 0, margin, margin);
+                break;
+            case DockPosition.Top:
+                Taskbar.VerticalAlignment = VerticalAlignment.Top;
+                Taskbar.HorizontalAlignment = HorizontalAlignment.Center;
+                Taskbar.Margin = new Thickness(margin, margin, margin, 0);
+                break;
+            case DockPosition.Left:
+                Taskbar.VerticalAlignment = VerticalAlignment.Center;
+                Taskbar.HorizontalAlignment = HorizontalAlignment.Left;
+                Taskbar.Margin = new Thickness(margin, margin, 0, margin);
+                break;
+            case DockPosition.Right:
+                Taskbar.VerticalAlignment = VerticalAlignment.Center;
+                Taskbar.HorizontalAlignment = HorizontalAlignment.Right;
+                Taskbar.Margin = new Thickness(0, margin, margin, margin);
+                break;
+        }
+
+        // Сдвиг скрытой панели идёт по оси ориентации.
+        TaskbarTranslate.X = 0;
+        TaskbarTranslate.Y = 0;
+
+        // Пересчёт размеров после смены ориентации — размеры поменяются
+        // в следующем layout-проходе; текущий сдвиг задаём по известной толщине.
+        ApplyDockVisibility(animate, force: true);
     }
 
     /// <summary>
@@ -313,9 +376,14 @@ public sealed partial class ShellWindow : Window
 
         if (position is { } point)
         {
+            var width = RootGrid.ActualWidth;
             var height = RootGrid.ActualHeight;
-            _dockState.PointerAtEdge = Core.DockHitTesting.IsInRevealBand(
-                point.Y, height, _taskbarHeight, _dockVisible);
+            var thickness = Core.DockLayout.IsHorizontal(_dockPosition)
+                ? _taskbarHeight
+                : _taskbarWidth;
+
+            _dockState.PointerAtEdge = Core.DockLayout.IsInRevealBand(
+                _dockPosition, point.X, point.Y, width, height, thickness, _dockVisible);
         }
         else
         {
@@ -329,9 +397,19 @@ public sealed partial class ShellWindow : Window
 
     private void OnSettingsPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        var settings = App.Services.GetRequiredService<MonoSettingsService>();
+
         if (e.PropertyName == nameof(MonoSettingsService.DockAutoHide))
         {
-            _dockState.AutoHide = App.Services.GetRequiredService<MonoSettingsService>().DockAutoHide;
+            _dockState.AutoHide = settings.DockAutoHide;
+        }
+        else if (e.PropertyName == nameof(MonoSettingsService.DockPosition))
+        {
+            if (_dockPosition != settings.DockPosition)
+            {
+                _dockPosition = settings.DockPosition;
+                ApplyDockPosition(animate: true);
+            }
         }
     }
 
@@ -355,89 +433,158 @@ public sealed partial class ShellWindow : Window
     private void OnTaskbarSizeChanged(object sender, SizeChangedEventArgs? e)
     {
         var height = Taskbar.ActualHeight;
-        if (height <= 0 || Math.Abs(height - _taskbarHeight) < 0.5)
+        var width = Taskbar.ActualWidth;
+
+        var heightChanged = height > 0 && Math.Abs(height - _taskbarHeight) >= 0.5;
+        var widthChanged = width > 0 && Math.Abs(width - _taskbarWidth) >= 0.5;
+
+        if (!heightChanged && !widthChanged)
         {
             return;
         }
 
         _taskbarHeight = height;
+        _taskbarWidth = width;
 
         // Скрытый Dock после изменения размера/DPI должен остаться скрытым
-        // ровно на своей новой высоте, а не «подглядывать» из-за края.
+        // ровно на своей новой толщине, а не «подглядывать» из-за края.
         if (!_dockVisible)
         {
-            TaskbarTranslate.Y = _taskbarHeight + 2;
+            ApplyHiddenOffset();
         }
 
         ApplyDockLayout();
     }
 
+    /// <summary>Сдвиг панели за край по оси её ориентации.</summary>
+    private void ApplyHiddenOffset()
+    {
+        var thickness = Core.DockLayout.IsHorizontal(_dockPosition)
+            ? _taskbarHeight
+            : _taskbarWidth;
+        var offset = Core.DockLayout.HiddenTranslation(_dockPosition, thickness);
+        var sign = Core.DockLayout.IsPositiveEdgeDirection(_dockPosition) ? 1 : -1;
+        var value = sign * offset;
+
+        if (Core.DockLayout.IsHorizontal(_dockPosition))
+        {
+            TaskbarTranslate.Y = value;
+            TaskbarTranslate.X = 0;
+        }
+        else
+        {
+            TaskbarTranslate.X = value;
+            TaskbarTranslate.Y = 0;
+        }
+    }
+
     /// <summary>
-    /// Показ/скрытие Dock: анимация сдвига вниз и синхронный отступ рабочей
-    /// области. Никаких Visibility-переключений — панель остаётся в дереве,
-    /// поэтому hover и фокус не ломаются.
+    /// Показ/скрытие Dock: анимация сдвига за свой край и синхронный отступ
+    /// рабочей области. Никаких Visibility-переключений — панель остаётся в
+    /// дереве, поэтому hover и фокус не ломаются.
     /// </summary>
-    private void ApplyDockVisibility(bool animate)
+    private void ApplyDockVisibility(bool animate, bool force = false)
     {
         var visible = _dockState.Visibility;
-        var target = visible ? 0 : _taskbarHeight + 2;
 
         // Анимацию запускаем только при смене видимости, но отступ рабочей
         // области пересчитываем ВСЕГДА: причина может измениться без смены
         // видимости (Dock виден и на столе, и при наведении — но место под
-        // него резервируется только на столе). Ранний выход здесь оставлял
-        // странице отступ Dock при открытии приложения.
-        if (!_dockApplied || _dockVisible != visible)
+        // него резервируется только на столе).
+        if (!force && _dockApplied && _dockVisible == visible)
         {
-            _dockApplied = true;
-            _dockVisible = visible;
+            ApplyDockLayout();
+            return;
+        }
 
-            var duration = Design.Motion.AnimationsEnabled && animate
-                ? TimeSpan.FromMilliseconds(
-                    visible ? Design.Motion.Durations.Normal : Design.Motion.Durations.Fast)
-                : TimeSpan.Zero;
+        _dockApplied = true;
+        _dockVisible = visible;
 
-            if (duration == TimeSpan.Zero)
+        var thickness = Core.DockLayout.IsHorizontal(_dockPosition)
+            ? _taskbarHeight
+            : _taskbarWidth;
+        var offset = Core.DockLayout.HiddenTranslation(_dockPosition, thickness);
+        var sign = Core.DockLayout.IsPositiveEdgeDirection(_dockPosition) ? 1 : -1;
+        var target = visible ? 0 : sign * offset;
+
+        var duration = Design.Motion.AnimationsEnabled && animate
+            ? TimeSpan.FromMilliseconds(
+                visible ? Design.Motion.Durations.Normal : Design.Motion.Durations.Fast)
+            : TimeSpan.Zero;
+
+        var property = Core.DockLayout.IsHorizontal(_dockPosition) ? "Y" : "X";
+
+        // Смена положения во время скрытия: неактивная ось обязана быть в нуле,
+        // иначе панель «улетает» по диагонали от старого положения.
+        if (property == "Y")
+        {
+            TaskbarTranslate.X = 0;
+        }
+        else
+        {
+            TaskbarTranslate.Y = 0;
+        }
+
+        if (duration == TimeSpan.Zero)
+        {
+            if (property == "Y")
             {
                 TaskbarTranslate.Y = target;
             }
             else
             {
-                var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
-                var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
-                {
-                    To = target,
-                    Duration = new Microsoft.UI.Xaml.Duration(duration),
-                    EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase
-                    {
-                        EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut,
-                    },
-                };
-
-                Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, TaskbarTranslate);
-                Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(
-                    animation, "Y");
-                storyboard.Children.Add(animation);
-                storyboard.Begin();
+                TaskbarTranslate.X = target;
             }
+        }
+        else
+        {
+            var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+            var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+            {
+                To = target,
+                Duration = new Microsoft.UI.Xaml.Duration(duration),
+                EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase
+                {
+                    EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut,
+                },
+            };
+
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, TaskbarTranslate);
+            Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(animation, property);
+            storyboard.Children.Add(animation);
+            storyboard.Begin();
         }
 
         ApplyDockLayout();
     }
 
     /// <summary>
-    /// Отступ рабочей области: Dock резервирует высоту только когда он
+    /// Отступ рабочей области: Dock резервирует место только когда он
     /// закреплён (рабочий стол или настройка «всегда виден»). В режиме
     /// показа поверх приложения страница занимает всё окно.
     /// </summary>
     private void ApplyDockLayout()
     {
         var reserve = _dockState.ReservesLayoutSpace && _dockState.Visibility;
-        var margin = reserve ? _taskbarHeight : 0;
+        var horizontal = Core.DockLayout.IsHorizontal(_dockPosition);
+        var thickness = horizontal ? _taskbarHeight : _taskbarWidth;
+        var margin = Core.DockLayout.ReservedThickness(reserve, thickness);
 
-        if (Math.Abs(ContentFrame.Margin.Bottom - margin) > 0.5)
+        var target = _dockPosition switch
         {
-            ContentFrame.Margin = new Thickness(0, 0, 0, margin);
+            DockPosition.Bottom => new Thickness(0, 0, 0, margin),
+            DockPosition.Top => new Thickness(0, margin, 0, 0),
+            DockPosition.Left => new Thickness(margin, 0, 0, 0),
+            DockPosition.Right => new Thickness(0, 0, margin, 0),
+            _ => new Thickness(0),
+        };
+
+        if (Math.Abs(ContentFrame.Margin.Bottom - target.Bottom) > 0.5
+            || Math.Abs(ContentFrame.Margin.Top - target.Top) > 0.5
+            || Math.Abs(ContentFrame.Margin.Left - target.Left) > 0.5
+            || Math.Abs(ContentFrame.Margin.Right - target.Right) > 0.5)
+        {
+            ContentFrame.Margin = target;
         }
     }
 

@@ -53,7 +53,10 @@ public static class DockStripBuilder
                 result.Add(new DockItem(
                     WindowKey: null,
                     LaunchPath: pin.LaunchPath,
-                    Name: string.IsNullOrWhiteSpace(pin.Name) ? monoApp.Name : pin.Name,
+                    // Имя ВСТРОЕННОГО приложения берётся из каталога, а не из
+                    // хранилища: иначе старые закрепления навсегда сохраняли
+                    // прежнее название (Stage 13.4: «Браузер» → «Mono Web»).
+                    Name: monoApp.Name,
                     IconPath: pin.IconPath,
                     IsPinned: true,
                     IsRunning: isOpen,

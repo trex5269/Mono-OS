@@ -74,6 +74,23 @@
                           AutomationProperties.Name="Скрывать Dock при работе с приложением"
                           VerticalAlignment="Center"/>
           </Grid>
+
+          <!-- Stage 13.1: положение Dock — четыре края, применяется сразу -->
+          <TextBlock Text="Положение Dock" Style="{StaticResource MonoCaption}" Margin="0,6,0,0"/>
+          <StackPanel Spacing="8" Orientation="Horizontal">
+            <RadioButton GroupName="DockPosition" Content="Снизу"
+                         IsChecked="{x:Bind ViewModel.IsDockBottom, Mode=TwoWay}"
+                         Foreground="{ThemeResource MonoText1Brush}"/>
+            <RadioButton GroupName="DockPosition" Content="Сверху"
+                         IsChecked="{x:Bind ViewModel.IsDockTop, Mode=TwoWay}"
+                         Foreground="{ThemeResource MonoText1Brush}"/>
+            <RadioButton GroupName="DockPosition" Content="Слева"
+                         IsChecked="{x:Bind ViewModel.IsDockLeft, Mode=TwoWay}"
+                         Foreground="{ThemeResource MonoText1Brush}"/>
+            <RadioButton GroupName="DockPosition" Content="Справа"
+                         IsChecked="{x:Bind ViewModel.IsDockRight, Mode=TwoWay}"
+                         Foreground="{ThemeResource MonoText1Brush}"/>
+          </StackPanel>
         </StackPanel>
       </Border>
 

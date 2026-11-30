@@ -122,6 +122,22 @@ public sealed class DockService
             .ToList());
     }
 
+    /// <summary>
+    /// Приложение уже закреплено (Stage 13.6): нужно меню рабочего стола,
+    /// чтобы показать «Закрепить» или «Открепить», но не оба сразу.
+    /// </summary>
+    public bool IsPinned(string launchPath)
+    {
+        if (string.IsNullOrWhiteSpace(launchPath))
+        {
+            return false;
+        }
+
+        var key = PinnedAppsStore.NormalizeKey(launchPath);
+        return LoadPinnedItems()
+            .Any(p => PinnedAppsStore.NormalizeKey(p.LaunchPath) == key);
+    }
+
     private List<PinnedItem> LoadPinnedItems()
         => PinnedAppsStore.Load(StorePath)
             .Select(dto => new PinnedItem(

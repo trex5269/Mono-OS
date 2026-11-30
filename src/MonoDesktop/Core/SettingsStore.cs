@@ -11,7 +11,15 @@ namespace MonoDesktop.Core;
 /// значение по умолчанию: файлы, записанные прежними версиями Mono, читаются
 /// без миграции и получают автоскрытие включённым.
 /// </param>
-public sealed record SettingsDto(string FilesStartFolder, bool DockAutoHide = true);
+/// <param name="DockPosition">
+/// Край экрана, к которому прикреплён Dock (Stage 13.1). Значение по
+/// умолчанию — Bottom: файлы прежних версий читаются без миграции и дают
+/// привычное нижнее положение.
+/// </param>
+public sealed record SettingsDto(
+    string FilesStartFolder,
+    bool DockAutoHide = true,
+    DockPosition DockPosition = DockPosition.Bottom);
 
 /// <summary>
 /// JSON-хранилище настроек Mono (%LocalAppData%\MonoOS\settings.json).
