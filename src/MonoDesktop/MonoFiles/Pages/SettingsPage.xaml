@@ -65,7 +65,7 @@
               <TextBlock Text="Скрывать Dock при работе с приложением"
                          FontSize="13"
                          Foreground="{ThemeResource MonoText1Brush}"/>
-              <TextBlock Text="Dock появляется при наведении на нижний край экрана и прячется, когда курсор уходит. Выключите, чтобы Dock был виден всегда."
+              <TextBlock Text="Dock появляется при наведении на выбранный край экрана и прячется, когда курсор уходит. Выключите, чтобы Dock был виден всегда."
                          Style="{StaticResource MonoCaption}"
                          TextWrapping="Wrap"/>
             </StackPanel>
@@ -91,6 +91,10 @@
                          IsChecked="{x:Bind ViewModel.IsDockRight, Mode=TwoWay}"
                          Foreground="{ThemeResource MonoText1Brush}"/>
           </StackPanel>
+          <TextBlock Text="Увеличение значков Dock" Style="{StaticResource MonoCaption}"/>
+          <Slider Minimum="0" Maximum="40" StepFrequency="1" SnapsTo="StepValues"
+                  AutomationProperties.Name="Увеличение значков Dock в процентах"
+                  Value="{x:Bind ViewModel.DockMagnification, Mode=TwoWay}"/>
         </StackPanel>
       </Border>
 

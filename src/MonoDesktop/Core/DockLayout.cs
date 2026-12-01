@@ -30,10 +30,22 @@ public enum DockPosition
 public static class DockLayout
 {
     /// <summary>Толщина зоны показа у скрытого Dock (DIP).</summary>
-    public const double HiddenRevealBand = 6;
+    public const double HiddenRevealBand = 18;
 
     /// <summary>Смещение скрытой панели за край (DIP) — с запасом на DPI-округления.</summary>
     public const double HiddenOffset = 2;
+
+    public const double AppSlot = 56;
+    public const double AppSpacing = 6;
+    public const double AppStripInset = 4;
+
+    /// <summary>Два системных ярлыка и фактическое число чипов приложений.</summary>
+    public static double AppStripExtent(int appCount)
+    {
+        const int shortcuts = 2;
+        var slots = Math.Max(0, appCount) + (double)shortcuts;
+        return slots * AppSlot + (slots - 1) * AppSpacing + 2 * AppStripInset;
+    }
 
     /// <summary>Панель горизонтальная (сверху/снизу) — значки в ряд.</summary>
     public static bool IsHorizontal(DockPosition position)

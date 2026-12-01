@@ -255,6 +255,7 @@ public sealed partial class ShellWindow : Window
     private readonly Core.DockVisibilityState _dockState = new();
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _dockHideTimer;
     private bool _dockVisible = true;
+    private Microsoft.UI.Xaml.Media.Animation.Storyboard? _dockSlide;
     private bool _dockApplied;
     private double _taskbarHeight;
     private double _taskbarWidth;
@@ -285,7 +286,7 @@ public sealed partial class ShellWindow : Window
 
         // Таймер антимигания: решение принимает DockVisibilityState.
         _dockHideTimer = DispatcherQueue.CreateTimer();
-        _dockHideTimer.Interval = TimeSpan.FromMilliseconds(100);
+        _dockHideTimer.Interval = TimeSpan.FromMilliseconds(40);
         _dockHideTimer.IsRepeating = true;
         _dockHideTimer.Tick += (_, _) => OnDockTick();
 
@@ -322,7 +323,6 @@ public sealed partial class ShellWindow : Window
     /// </summary>
     private void ApplyDockPosition(bool animate)
     {
-        var horizontal = Core.DockLayout.IsHorizontal(_dockPosition);
         var margin = Core.DockLayout.Margin(_dockPosition);
 
         Taskbar.ApplyPosition(_dockPosition);
@@ -353,6 +353,8 @@ public sealed partial class ShellWindow : Window
         }
 
         // Сдвиг скрытой панели идёт по оси ориентации.
+        _dockSlide?.Stop();
+        _dockSlide = null;
         TaskbarTranslate.X = 0;
         TaskbarTranslate.Y = 0;
 
@@ -383,7 +385,8 @@ public sealed partial class ShellWindow : Window
                 : _taskbarWidth;
 
             _dockState.PointerAtEdge = Core.DockLayout.IsInRevealBand(
-                _dockPosition, point.X, point.Y, width, height, thickness, _dockVisible);
+                _dockPosition, point.X, point.Y, width, height,
+                thickness + Core.DockLayout.Margin(_dockPosition), _dockVisible);
         }
         else
         {
@@ -448,7 +451,7 @@ public sealed partial class ShellWindow : Window
 
         // Скрытый Dock после изменения размера/DPI должен остаться скрытым
         // ровно на своей новой толщине, а не «подглядывать» из-за края.
-        if (!_dockVisible)
+        if (!_dockVisible && _dockSlide is null)
         {
             ApplyHiddenOffset();
         }
@@ -462,7 +465,7 @@ public sealed partial class ShellWindow : Window
         var thickness = Core.DockLayout.IsHorizontal(_dockPosition)
             ? _taskbarHeight
             : _taskbarWidth;
-        var offset = Core.DockLayout.HiddenTranslation(_dockPosition, thickness);
+        var offset = Core.DockLayout.HiddenTranslation(_dockPosition, thickness + Core.DockLayout.Margin(_dockPosition));
         var sign = Core.DockLayout.IsPositiveEdgeDirection(_dockPosition) ? 1 : -1;
         var value = sign * offset;
 
@@ -503,16 +506,19 @@ public sealed partial class ShellWindow : Window
         var thickness = Core.DockLayout.IsHorizontal(_dockPosition)
             ? _taskbarHeight
             : _taskbarWidth;
-        var offset = Core.DockLayout.HiddenTranslation(_dockPosition, thickness);
+        var offset = Core.DockLayout.HiddenTranslation(_dockPosition, thickness + Core.DockLayout.Margin(_dockPosition));
         var sign = Core.DockLayout.IsPositiveEdgeDirection(_dockPosition) ? 1 : -1;
         var target = visible ? 0 : sign * offset;
 
-        var duration = Design.Motion.AnimationsEnabled && animate
+        var duration = animate
             ? TimeSpan.FromMilliseconds(
-                visible ? Design.Motion.Durations.Normal : Design.Motion.Durations.Fast)
+                visible ? 460 : 310)
             : TimeSpan.Zero;
 
         var property = Core.DockLayout.IsHorizontal(_dockPosition) ? "Y" : "X";
+        var from = property == "Y" ? TaskbarTranslate.Y : TaskbarTranslate.X;
+        _dockSlide?.Stop();
+        _dockSlide = null;
 
         // Смена положения во время скрытия: неактивная ось обязана быть в нуле,
         // иначе панель «улетает» по диагонали от старого положения.
@@ -525,33 +531,39 @@ public sealed partial class ShellWindow : Window
             TaskbarTranslate.Y = 0;
         }
 
-        if (duration == TimeSpan.Zero)
-        {
-            if (property == "Y")
-            {
-                TaskbarTranslate.Y = target;
-            }
-            else
-            {
-                TaskbarTranslate.X = target;
-            }
-        }
+        if (property == "Y")
+            TaskbarTranslate.Y = target;
         else
+            TaskbarTranslate.X = target;
+
+        if (duration != TimeSpan.Zero && Math.Abs(from - target) > 0.1)
         {
             var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
             var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
             {
+                From = from,
                 To = target,
+                EnableDependentAnimation = true,
+                FillBehavior = Microsoft.UI.Xaml.Media.Animation.FillBehavior.Stop,
                 Duration = new Microsoft.UI.Xaml.Duration(duration),
                 EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase
                 {
-                    EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut,
+                    EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseInOut,
                 },
             };
 
             Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, TaskbarTranslate);
             Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(animation, property);
             storyboard.Children.Add(animation);
+            _dockSlide = storyboard;
+            storyboard.Completed += (_, _) =>
+            {
+                if (!ReferenceEquals(_dockSlide, storyboard))
+                    return;
+                _dockSlide = null;
+                if (!_dockVisible)
+                    ApplyHiddenOffset();
+            };
             storyboard.Begin();
         }
 
@@ -568,7 +580,7 @@ public sealed partial class ShellWindow : Window
         var reserve = _dockState.ReservesLayoutSpace && _dockState.Visibility;
         var horizontal = Core.DockLayout.IsHorizontal(_dockPosition);
         var thickness = horizontal ? _taskbarHeight : _taskbarWidth;
-        var margin = Core.DockLayout.ReservedThickness(reserve, thickness);
+        var margin = Core.DockLayout.ReservedThickness(reserve, thickness + Core.DockLayout.Margin(_dockPosition));
 
         var target = _dockPosition switch
         {

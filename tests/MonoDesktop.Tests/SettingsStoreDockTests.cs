@@ -71,6 +71,19 @@ public sealed class SettingsStoreDockTests : IDisposable
         Assert.NotNull(loaded);
         Assert.True(loaded!.DockAutoHide);
         Assert.Equal(@"C:\Old", loaded.FilesStartFolder);
+        Assert.Equal(SettingsDto.DefaultDockMagnification, loaded.DockMagnification);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(37)]
+    public void Dock_magnification_survives_round_trip(double magnification)
+    {
+        var path = PathFor("magnification.json");
+
+        SettingsStore.Save(path, new SettingsDto(@"C:\Data", DockMagnification: magnification));
+
+        Assert.Equal(magnification, SettingsStore.Load(path)!.DockMagnification);
     }
 
     /// <summary>Сырой JSON без поля — тоже даёт автоскрытие включённым.</summary>

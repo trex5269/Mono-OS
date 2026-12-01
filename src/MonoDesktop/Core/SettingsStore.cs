@@ -16,10 +16,15 @@ namespace MonoDesktop.Core;
 /// умолчанию — Bottom: файлы прежних версий читаются без миграции и дают
 /// привычное нижнее положение.
 /// </param>
+/// <param name="DockMagnification">Увеличение иконок при наведении в процентах.</param>
 public sealed record SettingsDto(
     string FilesStartFolder,
     bool DockAutoHide = true,
-    DockPosition DockPosition = DockPosition.Bottom);
+    DockPosition DockPosition = DockPosition.Bottom,
+    double DockMagnification = SettingsDto.DefaultDockMagnification)
+{
+    public const double DefaultDockMagnification = 24;
+}
 
 /// <summary>
 /// JSON-хранилище настроек Mono (%LocalAppData%\MonoOS\settings.json).

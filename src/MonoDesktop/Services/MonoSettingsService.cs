@@ -24,6 +24,8 @@ public sealed class MonoSettingsService : ObservableObject
 
     private bool _dockAutoHide = true;
 
+    private double _dockMagnification = SettingsDto.DefaultDockMagnification;
+
     private DockPosition _dockPosition = DockPosition.Bottom;
 
     public MonoSettingsService(ThemeService themeService)
@@ -78,6 +80,24 @@ public sealed class MonoSettingsService : ObservableObject
         }
     }
 
+    public double DockMagnification
+    {
+        get => _dockMagnification;
+        set
+        {
+            var magnitude = NormalizeDockMagnification(value);
+            if (_dockMagnification != magnitude)
+            {
+                _dockMagnification = magnitude;
+                OnPropertyChanged(nameof(DockMagnification));
+                Save();
+            }
+        }
+    }
+
+    private static double NormalizeDockMagnification(double value)
+        => double.IsFinite(value) ? Math.Clamp(value, 0, 40) : SettingsDto.DefaultDockMagnification;
+
     /// <summary>Стартовая папка Mono Files.</summary>
     public string FilesStartFolder
     {
@@ -111,6 +131,7 @@ public sealed class MonoSettingsService : ObservableObject
         // Поле читается с дефолтом true для файлов прежних версий Mono,
         // где его ещё не было (обратная совместимость без миграции).
         _dockAutoHide = dto.DockAutoHide;
+        _dockMagnification = NormalizeDockMagnification(dto.DockMagnification);
 
         // Некорректное/отсутствующее значение не должно ломать Dock:
         // Enum.IsDefined отсекает мусор из вручную правленого JSON.
@@ -121,5 +142,5 @@ public sealed class MonoSettingsService : ObservableObject
 
     private void Save()
         => SettingsStore.Save(StorePath,
-            new SettingsDto(_filesStartFolder, _dockAutoHide, _dockPosition));
+            new SettingsDto(_filesStartFolder, _dockAutoHide, _dockPosition, _dockMagnification));
 }

@@ -46,6 +46,11 @@ public sealed class DockChipItem
 
     public Microsoft.UI.Xaml.Media.ImageSource? Icon { get; }
 
+    public string ToolTipText => WindowCount > 1 ? $"{Name} · окон: {WindowCount}" : Name;
+
+    public Visibility MultipleWindowsIndicatorVisibility
+        => WindowCount > 1 ? Visibility.Visible : Visibility.Collapsed;
+
     public bool IsPinned { get; }
 
     public bool IsRunning { get; }
