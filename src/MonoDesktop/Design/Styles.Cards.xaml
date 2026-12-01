@@ -45,7 +45,7 @@
         <Setter Property="BorderBrush" Value="{ThemeResource MonoGlassEdgeBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="{StaticResource MonoRadiusPill}"/>
-        <Setter Property="design:Shadow.Elevation" Value="3"/>
+        <Setter Property="design:Shadow.Elevation" Value="2"/>
     </Style>
 
     <!-- Значок Dock: стеклянная плитка, одинаковая для закреплённых и запущенных -->
