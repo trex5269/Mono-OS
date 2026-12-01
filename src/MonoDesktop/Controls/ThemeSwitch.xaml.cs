@@ -1,48 +1,34 @@
 using System;
 using System.ComponentModel;
+using System.Numerics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
 using MonoDesktop.Design;
+using Windows.Foundation;
 
 namespace MonoDesktop.Controls;
 
-/// <summary>
-/// Фирменный переключатель Light/Dark Mono (Stage 13.3).
-///
-/// Это НЕ ToggleSwitch: широкий стеклянный корпус, где левая половина —
-/// светлая среда с солнцем, правая — ночь с луной, а между ними скользит
-/// большая выпуклая линза. Управление:
-///  · клик по любой точке капсулы;
-///  · Space/Enter с клавиатуры (кнопка фокусируема);
-///  · программная установка IsDark — синхронизация из темы Mono.
-///
-/// Анимация: линза едет на composition-слое (TranslateTransform, плавная
-/// кривая Mono), одновременно меняются яркости тёплого/холодного свечения.
-/// При отключённом системном движении (Motion.AnimationsEnabled) состояние
-/// применяется мгновенно — без «дёрганья».
-/// </summary>
 public sealed partial class ThemeSwitch : UserControl, INotifyPropertyChanged
 {
-    /// <summary>Смещение линзы между положениями Light и Dark (DIP).
-    /// Свет: центр линзы на ~28% ширины; тёмный: ~81% — рядом с луной,
-    /// симметрично референсу (линза прижата к «своей» половине).</summary>
-    private const double LensTravel = 68;
-
-    private const double WarmGlowLight = 0.9;
-    private const double WarmGlowDark = 0.4;
-    private const double CoolGlowLight = 0.4;
-    private const double CoolGlowDark = 0.75;
+    private bool _vertical;
+    private const float HorizontalTravel = 110;
+    private const float VerticalTravel = 66;
+    private uint? _pointerId;
+    private float _grab;
+    private float _progress;
+    private bool _moved;
+    private Storyboard? _slide;
+    private float Travel => _vertical ? VerticalTravel : HorizontalTravel;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public static readonly DependencyProperty IsDarkProperty =
-        DependencyProperty.Register(
-            nameof(IsDark), typeof(bool), typeof(ThemeSwitch),
+        DependencyProperty.Register(nameof(IsDark), typeof(bool), typeof(ThemeSwitch),
             new PropertyMetadata(false, OnIsDarkChanged));
 
-    /// <summary>Тёмная тема выбрана (двусторонне связано с ViewModel).</summary>
     public bool IsDark
     {
         get => (bool)GetValue(IsDarkProperty);
@@ -52,24 +38,126 @@ public sealed partial class ThemeSwitch : UserControl, INotifyPropertyChanged
     public ThemeSwitch()
     {
         InitializeComponent();
-        ApplyState(animated: false);
-
-        // Клавиатура: кнопка внутри уже обрабатывает Space/Enter как Click,
-        // отдельные подписки не нужны — но фокус должен быть виден честно.
-        Loaded += (_, _) => UpdateAutomationName();
+        UpdateAutomationName();
     }
 
-    private static void OnIsDarkChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    public void ApplyOrientation(bool vertical)
     {
-        var control = (ThemeSwitch)d;
-        control.ApplyState(animated: true);
+        _pointerId = null;
+        _vertical = vertical;
+        SwitchButton.Width = vertical ? 64 : 184;
+        SwitchButton.Height = vertical ? 140 : 64;
+        var end = vertical ? new Point(0, 1) : new Point(1, 0);
+        TrackTint.EndPoint = end;
+        NightTint.EndPoint = end;
+        Place(Lens, vertical ? 7 : 12, vertical ? 12 : 7);
+        Place(Sun, vertical ? 20 : 25, vertical ? 25 : 20);
+        Place(Moon, vertical ? 20 : 135, vertical ? 91 : 20);
+        ApplyState(animate: false);
+    }
+
+    private static void Place(FrameworkElement element, double x, double y)
+    {
+        Canvas.SetLeft(element, x);
+        Canvas.SetTop(element, y);
+    }
+
+    private static void OnIsDarkChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        var control = (ThemeSwitch)sender;
+        control.ApplyState(animate: true);
         control.UpdateAutomationName();
-        control.PropertyChanged?.Invoke(
-            control, new PropertyChangedEventArgs(nameof(IsDark)));
+        control.PropertyChanged?.Invoke(control, new PropertyChangedEventArgs(nameof(IsDark)));
     }
 
     private void OnSwitchClick(object sender, RoutedEventArgs e)
         => IsDark = !IsDark;
+
+    private float PointerAxis(PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(SwitchButton).Position;
+        return (float)(_vertical ? point.Y : point.X);
+    }
+
+    private void OnDragPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (_pointerId.HasValue || !e.GetCurrentPoint(SwitchButton).Properties.IsLeftButtonPressed
+            || sender is not UIElement surface || !surface.CapturePointer(e.Pointer))
+            return;
+
+        _pointerId = e.Pointer.PointerId;
+        _grab = PointerAxis(e);
+        _moved = false;
+        _progress = IsDark ? 1 : 0;
+        SwitchButton.Focus(FocusState.Pointer);
+        LensShape.CenterPoint = new Vector3(25, 25, 0);
+        LensShape.ScaleTransition = Motion.AnimationsEnabled
+            ? new Vector3Transition { Duration = TimeSpan.FromMilliseconds(Motion.Durations.Micro) }
+            : null;
+        if (Motion.AnimationsEnabled)
+            LensShape.Scale = new Vector3(0.94f, 0.94f, 1);
+        e.Handled = true;
+    }
+
+    private void OnDragMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (_pointerId != e.Pointer.PointerId)
+            return;
+
+        var delta = PointerAxis(e) - _grab;
+        if (!_moved && Math.Abs(delta) >= 4)
+        {
+            _moved = true;
+            _slide?.Stop();
+            _slide = null;
+        }
+        if (!_moved)
+            return;
+
+        _progress = Math.Clamp((IsDark ? 1f : 0f) + delta / Travel, 0, 1);
+        MoveLens(_progress);
+        if (Motion.AnimationsEnabled)
+        {
+            var stretch = 1 + 0.16f * MathF.Sin(MathF.PI * _progress);
+            LensShape.Scale = _vertical
+                ? new Vector3(1 / stretch, stretch, 1)
+                : new Vector3(stretch, 1 / stretch, 1);
+        }
+        e.Handled = true;
+    }
+
+    private void OnDragReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (_pointerId != e.Pointer.PointerId)
+            return;
+
+        OnDragMoved(sender, e);
+        _pointerId = null;
+        ((UIElement)sender).ReleasePointerCapture(e.Pointer);
+        var target = _moved ? _progress >= 0.5f : !IsDark;
+        if (target == IsDark)
+            ApplyState(animate: true);
+        else
+            IsDark = target;
+        e.Handled = true;
+    }
+
+    private void OnDragCanceled(object sender, PointerRoutedEventArgs e)
+    {
+        if (_pointerId != e.Pointer.PointerId)
+            return;
+
+        _pointerId = null;
+        ApplyState(animate: true);
+    }
+
+    private void MoveLens(float progress)
+    {
+        var offset = Travel * progress;
+        LensOffset.X = _vertical ? 0 : offset;
+        LensOffset.Y = _vertical ? offset : 0;
+        NightShade.Opacity = progress;
+    }
 
     private void UpdateAutomationName()
         => AutomationProperties.SetName(
@@ -77,57 +165,38 @@ public sealed partial class ThemeSwitch : UserControl, INotifyPropertyChanged
             IsDark ? "Тёмная тема включена. Переключить на светлую"
                    : "Светлая тема включена. Переключить на тёмную");
 
-    /// <summary>
-    /// Единое применение состояния: положение и объём линзы, сила свечения,
-    /// доступность второй половины. Все значения — свойства элементов,
-    /// поэтому анимация идёт по composition-пути XAML без layout-пересчёта.
-    /// </summary>
-    private void ApplyState(bool animated)
+    private void ApplyState(bool animate)
     {
-        var lensTarget = IsDark ? LensTravel : 0;
-        var warmTarget = IsDark ? WarmGlowDark : WarmGlowLight;
-        var coolTarget = IsDark ? CoolGlowDark : CoolGlowLight;
-
-        // Светлая половина в Dark заметно притухает, ночь в Light — глубже:
-        // контраст половин в референсе сильный, а не размытый.
-        var sunTarget = IsDark ? 0.5 : 1.0;
-        var moonTarget = IsDark ? 1.0 : 0.55;
-
-        if (!animated || !Motion.AnimationsEnabled)
-        {
-            LensShift.X = lensTarget;
-            GlowWarm.Opacity = warmTarget;
-            GlowCool.Opacity = coolTarget;
-            Sun.Opacity = sunTarget;
-            Moon.Opacity = moonTarget;
+        var duration = TimeSpan.FromMilliseconds(520);
+        var from = _vertical ? LensOffset.Y : LensOffset.X;
+        var shade = NightShade.Opacity;
+        var progress = IsDark ? 1f : 0f;
+        _slide?.Stop();
+        _slide = null;
+        LensShape.ScaleTransition = animate && Motion.AnimationsEnabled
+            ? new Vector3Transition { Duration = duration } : null;
+        LensShape.Scale = Vector3.One;
+        MoveLens(progress);
+        if (!animate)
             return;
-        }
 
-        var duration = TimeSpan.FromMilliseconds(Motion.Durations.Normal);
-        var storyboard = new Storyboard();
-
-        storyboard.Children.Add(Animate(LensShift, "X", lensTarget, duration));
-        storyboard.Children.Add(Animate(GlowWarm, "Opacity", warmTarget, duration));
-        storyboard.Children.Add(Animate(GlowCool, "Opacity", coolTarget, duration));
-        storyboard.Children.Add(Animate(Sun, "Opacity", sunTarget, duration));
-        storyboard.Children.Add(Animate(Moon, "Opacity", moonTarget, duration));
-
-        storyboard.Begin();
+        _slide = new Storyboard();
+        AddTransition(_slide, LensOffset, _vertical ? "Y" : "X", from, progress * Travel, duration);
+        AddTransition(_slide, NightShade, "Opacity", shade, progress, duration);
+        _slide.Begin();
     }
 
-    /// <summary>Одна длительность и одна кривая — как во всей системе Mono.</summary>
-    private static DoubleAnimation Animate(
-        DependencyObject target, string property, double to, TimeSpan duration)
+    private static void AddTransition(Storyboard storyboard, DependencyObject target,
+        string property, double from, double to, TimeSpan duration)
     {
         var animation = new DoubleAnimation
         {
-            To = to,
-            Duration = new Duration(duration),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            From = from, To = to, Duration = new Duration(duration),
+            FillBehavior = FillBehavior.Stop, EnableDependentAnimation = true,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }
         };
-
         Storyboard.SetTarget(animation, target);
         Storyboard.SetTargetProperty(animation, property);
-        return animation;
+        storyboard.Children.Add(animation);
     }
 }

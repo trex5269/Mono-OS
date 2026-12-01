@@ -31,6 +31,7 @@ public partial class SettingsViewModel : ObservableObject
         SystemInfoText = $"{systemInfo.WindowsVersion} · {systemInfo.Architecture} · Mono OS {systemInfo.AppVersion}";
         FilesStartFolder = settings.FilesStartFolder;
         DockAutoHide = settings.DockAutoHide;
+        DockMagnification = settings.DockMagnification;
         DockPosition = settings.DockPosition;
         IsDockBottom = DockPosition == DockPosition.Bottom;
         IsDockTop = DockPosition == DockPosition.Top;
@@ -80,6 +81,7 @@ public partial class SettingsViewModel : ObservableObject
         IsDarkMode = _themeService.CurrentTheme == Theme.Dark;
         FilesStartFolder = _settings.FilesStartFolder;
         DockAutoHide = _settings.DockAutoHide;
+        DockMagnification = _settings.DockMagnification;
         DockPosition = _settings.DockPosition;
 
         // Радио-кнопки выставляются явно: OnDockPositionChanged не сработает,
@@ -101,6 +103,12 @@ public partial class SettingsViewModel : ObservableObject
         // Сохраняется сразу: настройка вступает в силу без «Применить».
         _settings.DockAutoHide = value;
     }
+
+    [ObservableProperty]
+    public partial double DockMagnification { get; set; }
+
+    partial void OnDockMagnificationChanged(double value)
+        => _settings.DockMagnification = value;
 
     partial void OnDockPositionChanged(DockPosition value)
     {

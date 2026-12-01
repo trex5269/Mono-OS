@@ -70,6 +70,9 @@
                           
                           TintColor="#FFFFFF" TintOpacity="0.72"
                           FallbackColor="#FCFCFD"/>
+            <AcrylicBrush x:Key="MonoFrostedDockBrush"
+                          TintColor="#EDF3FF" TintOpacity="0.22" TintLuminosityOpacity="0.42"
+                          FallbackColor="#88E3EAF6"/>
 
             <!-- ============================================================
                  LIQUID GLASS (Stage 13): светлая тема.
@@ -78,34 +81,35 @@
                  чтобы XAML мог собрать объём без картинок.
                  ============================================================ -->
             <LinearGradientBrush x:Key="MonoGlassBodyBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#F7FFFFFF" Offset="0"/>
-                <GradientStop Color="#EAFBFCFE" Offset="0.42"/>
-                <GradientStop Color="#F2F2F5FA" Offset="0.78"/>
-                <GradientStop Color="#F7EAEEF6" Offset="1"/>
+                <GradientStop Color="#C5FAFBFF" Offset="0"/>
+                <GradientStop Color="#A0DDE1ED" Offset="0.50"/>
+                <GradientStop Color="#C0F3F4FC" Offset="1"/>
             </LinearGradientBrush>
-            <!-- Верхний блик: яркая первая треть, к середине угасает -->
             <LinearGradientBrush x:Key="MonoGlassSheenBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#F2FFFFFF" Offset="0"/>
-                <GradientStop Color="#8CFFFFFF" Offset="0.30"/>
-                <GradientStop Color="#1FFFFFFF" Offset="0.64"/>
-                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                <GradientStop Color="#70FFFFFF" Offset="0"/>
+                <GradientStop Color="#00FFFFFF" Offset="0.48"/>
+                <GradientStop Color="#38FFFFFF" Offset="1"/>
             </LinearGradientBrush>
-            <!-- Окантовка: светлая сверху, тёмная снизу — это и даёт объём -->
-            <LinearGradientBrush x:Key="MonoGlassEdgeBrush" StartPoint="0,0" EndPoint="1,1">
+            <LinearGradientBrush x:Key="MonoGlassEdgeBrush" StartPoint="0,0" EndPoint="0.7,1">
                 <GradientStop Color="#FFFFFFFF" Offset="0"/>
-                <GradientStop Color="#B3FFFFFF" Offset="0.28"/>
-                <GradientStop Color="#59838CA0" Offset="0.68"/>
-                <GradientStop Color="#99838CA0" Offset="1"/>
+                <GradientStop Color="#90949EAE" Offset="1"/>
             </LinearGradientBrush>
-            <LinearGradientBrush x:Key="MonoGlassInnerGlowBrush" StartPoint="0,0" EndPoint="0,1">
+            <LinearGradientBrush x:Key="MonoGlassBevelBrush" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Color="#FFFFFFFF" Offset="0"/>
-                <GradientStop Color="#4DFFFFFF" Offset="0.22"/>
-                <GradientStop Color="#00FFFFFF" Offset="0.55"/>
+                <GradientStop Color="#00FFFFFF" Offset="0.56"/>
+                <GradientStop Color="#90949EAE" Offset="1"/>
             </LinearGradientBrush>
-            <SolidColorBrush x:Key="MonoGlassShadowBrush" Color="#3311151F"/>
-            <SolidColorBrush x:Key="MonoGlassTileBrush" Color="#8CFFFFFF"/>
-            <SolidColorBrush x:Key="MonoGlassTileHoverBrush" Color="#E6FFFFFF"/>
-            <SolidColorBrush x:Key="MonoGlassHighlightBrush" Color="#FFFFFFFF"/>
+            <LinearGradientBrush x:Key="MonoDockTileEdgeBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#FFFBFCFF" Offset="0"/>
+                <GradientStop Color="#BFC7CDDC" Offset="0.64"/>
+                <GradientStop Color="#F4F4F8FF" Offset="1"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="MonoGlassTileBrush" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#FF545763" Offset="0"/>
+                <GradientStop Color="#FF30323A" Offset="0.50"/>
+                <GradientStop Color="#FF444853" Offset="1"/>
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="MonoDockIconTextBrush" Color="#FFF6F8FD"/>
 
             <!-- ===== Системный монохромный акцент (переопределение Fluent) ===== -->
             <Color x:Key="SystemAccentColor">#0F1115</Color>
@@ -201,6 +205,9 @@
                           
                           TintColor="#171A20" TintOpacity="0.66"
                           FallbackColor="#171A20F2"/>
+            <AcrylicBrush x:Key="MonoFrostedDockBrush"
+                          TintColor="#232C3A" TintOpacity="0.20" TintLuminosityOpacity="0.34"
+                          FallbackColor="#8318202D"/>
 
             <!-- ============================================================
                  LIQUID GLASS (Stage 13.5): тёмная тема, по измерениям
@@ -210,32 +217,36 @@
                  «стеклом» её делают блик, окантовка и нижнее отражение.
                  ============================================================ -->
             <LinearGradientBrush x:Key="MonoGlassBodyBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#F83E4750" Offset="0"/>
-                <GradientStop Color="#F8333B41" Offset="0.42"/>
-                <GradientStop Color="#F02B3039" Offset="0.78"/>
-                <GradientStop Color="#F0242931" Offset="1"/>
+                <GradientStop Color="#AD1C2028" Offset="0"/>
+                <GradientStop Color="#AC090C12" Offset="0.48"/>
+                <GradientStop Color="#BE12161E" Offset="1"/>
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="MonoGlassSheenBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#8CFFFFFF" Offset="0"/>
-                <GradientStop Color="#40FFFFFF" Offset="0.32"/>
-                <GradientStop Color="#14FFFFFF" Offset="0.64"/>
-                <GradientStop Color="#00FFFFFF" Offset="1"/>
+                <GradientStop Color="#36F0F5FF" Offset="0"/>
+                <GradientStop Color="#00FFFFFF" Offset="0.35"/>
+                <GradientStop Color="#22E7F1FF" Offset="1"/>
             </LinearGradientBrush>
-            <LinearGradientBrush x:Key="MonoGlassEdgeBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#A6FFFFFF" Offset="0"/>
-                <GradientStop Color="#4DFFFFFF" Offset="0.30"/>
-                <GradientStop Color="#26FFFFFF" Offset="0.7"/>
-                <GradientStop Color="#0DFFFFFF" Offset="1"/>
+            <LinearGradientBrush x:Key="MonoGlassEdgeBrush" StartPoint="0,0" EndPoint="0.7,1">
+                <GradientStop Color="#A3E5EDFD" Offset="0"/>
+                <GradientStop Color="#5A080A0F" Offset="1"/>
             </LinearGradientBrush>
-            <LinearGradientBrush x:Key="MonoGlassInnerGlowBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#4DFFFFFF" Offset="0"/>
-                <GradientStop Color="#1AFFFFFF" Offset="0.24"/>
-                <GradientStop Color="#00FFFFFF" Offset="0.55"/>
+            <LinearGradientBrush x:Key="MonoGlassBevelBrush" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#A3E5EDFD" Offset="0"/>
+                <GradientStop Color="#00FFFFFF" Offset="0.56"/>
+                <GradientStop Color="#5A080A0F" Offset="1"/>
             </LinearGradientBrush>
-            <SolidColorBrush x:Key="MonoGlassShadowBrush" Color="#80000000"/>
-            <SolidColorBrush x:Key="MonoGlassTileBrush" Color="#1AF5F6F8"/>
-            <SolidColorBrush x:Key="MonoGlassTileHoverBrush" Color="#40F5F6F8"/>
-            <SolidColorBrush x:Key="MonoGlassHighlightBrush" Color="#40FFFFFF"/>
+            <LinearGradientBrush x:Key="MonoDockTileEdgeBrush" StartPoint="0,0" EndPoint="0.85,1">
+                <GradientStop Color="#8E838892" Offset="0"/>
+                <GradientStop Color="#7F3B3E44" Offset="0.54"/>
+                <GradientStop Color="#B2606772" Offset="1"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="MonoGlassTileBrush" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#FF2E3036" Offset="0"/>
+                <GradientStop Color="#FF090B0E" Offset="0.30"/>
+                <GradientStop Color="#FF101216" Offset="0.82"/>
+                <GradientStop Color="#FF21242B" Offset="1"/>
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="MonoDockIconTextBrush" Color="#F7F9FF"/>
 
             <!-- ===== Системный монохромный акцент (переопределение Fluent) ===== -->
             <Color x:Key="SystemAccentColor">#F5F6F8</Color>

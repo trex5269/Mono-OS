@@ -45,15 +45,15 @@
         <Setter Property="BorderBrush" Value="{ThemeResource MonoGlassEdgeBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="{StaticResource MonoRadiusPill}"/>
-        <Setter Property="design:Shadow.Elevation" Value="3"/>
+        <Setter Property="design:Shadow.Elevation" Value="2"/>
     </Style>
 
     <!-- Значок Dock: стеклянная плитка, одинаковая для закреплённых и запущенных -->
     <Style x:Key="MonoDockGlyphTile" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource MonoGlassTileBrush}"/>
-        <Setter Property="BorderBrush" Value="{ThemeResource MonoGlassEdgeBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="{StaticResource MonoRadius}"/>
+        <Setter Property="BorderBrush" Value="{ThemeResource MonoDockTileEdgeBrush}"/>
+        <Setter Property="BorderThickness" Value="2"/>
+        <Setter Property="CornerRadius" Value="12"/>
     </Style>
 
     <!-- ================================================================

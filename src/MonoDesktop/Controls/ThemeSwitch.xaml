@@ -4,258 +4,110 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:design="using:MonoDesktop.Design">
 
-  <!-- ================================================================
-       MONO THEME SWITCH — LIQUID GLASS (Stage 13.5, по референсу)
-
-       Физический стеклянный объект, измеренный по референсу:
-       · капсула 130×42 (аспект 3.05, как в референсе 141×46);
-       · линза 36 DIP = 86% высоты капсулы — главный элемент,
-         с белым ядром #F8F9FD, холодным ореолом, преломлением
-         (тёмная дуга внутри) и отражением ПОД капсулой;
-       · солнце — белый диск с лучами на 55% ширины (между линзой
-         и ночью, как в референсе);
-       · луна-полумесяц у правого края на 85% ширины;
-       · яркая зона занимает левые ~60%, тёмная ночь — правые 38%,
-         переход резкий (в референсе — контрастная граница на 62%);
-       · яркая нижняя полоса — толщина стекла, свет снизу.
-
-       Слои снизу вверх: трек-градиент → вертикальный объём →
-       нижняя полоса → свечения → солнце/луна → линза+отражение
-       (общая группа, едет вместе) → верхний блик → окантовка.
-       ================================================================ -->
+  <Grid>
   <Button x:Name="SwitchButton"
-          Width="130" Height="50"
-          Padding="0"
-          Background="Transparent"
-          BorderThickness="0"
-          UseSystemFocusVisuals="False"
-          AutomationProperties.Name="Переключить светлую и тёмную тему"
-          ToolTipService.ToolTip="Light / Dark"
-          Click="OnSwitchClick">
-    <Grid Width="130" Height="50">
-
-      <!-- 1. Трек: светлая среда слева переходит в ночь справа.
-           Переход резкий на 62% — как в референсе (не размытая полоса). -->
-      <Border x:Name="TrackLight" Height="42" VerticalAlignment="Top"
-              CornerRadius="21">
+          Width="184" Height="64" CornerRadius="32"
+          Padding="0" BorderThickness="0" Background="Transparent"
+          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+          UseSystemFocusVisuals="True" AutomationProperties.Name="Переключить тему"
+          ToolTipService.ToolTip="Светлая / тёмная тема" Click="OnSwitchClick">
+    <Grid IsHitTestVisible="False">
+      <Border CornerRadius="32" BorderThickness="1"
+              design:Shadow.Elevation="3">
+        <Border.BorderBrush>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#BFCBD4EC" Offset="0"/>
+            <GradientStop Color="#65808DA8" Offset="0.62"/>
+            <GradientStop Color="#A9B6C2DB" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.BorderBrush>
         <Border.Background>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#FFFFFFFF" Offset="0"/>
-            <GradientStop Color="#FFF6F8FC" Offset="0.28"/>
-            <GradientStop Color="#FFE8EBF4" Offset="0.50"/>
-            <GradientStop Color="#FF9AA2B8" Offset="0.60"/>
-            <GradientStop Color="#FF3A3F55" Offset="0.66"/>
-            <GradientStop Color="#FF232840" Offset="0.78"/>
-            <GradientStop Color="#FF161A30" Offset="1"/>
+          <LinearGradientBrush x:Name="TrackTint" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#F5F6F8FF" Offset="0"/>
+            <GradientStop Color="#DFD7DCEC" Offset="0.26"/>
+            <GradientStop Color="#BB8C94A8" Offset="0.55"/>
+            <GradientStop Color="#B64D5365" Offset="0.78"/>
+            <GradientStop Color="#B1272D3A" Offset="1"/>
           </LinearGradientBrush>
         </Border.Background>
       </Border>
-
-      <!-- Вертикальный объём: верх светлее, низ глубже -->
-      <Border IsHitTestVisible="False" Height="42" VerticalAlignment="Top"
-              CornerRadius="21">
+      <Border x:Name="NightShade" CornerRadius="31" Margin="1" Opacity="0">
+        <Border.Background>
+          <LinearGradientBrush x:Name="NightTint" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#007A849B" Offset="0"/>
+            <GradientStop Color="#3D232932" Offset="0.51"/>
+            <GradientStop Color="#AF080C13" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
+      <Border CornerRadius="29" Margin="2.5"
+              BorderThickness="1" BorderBrush="{ThemeResource MonoGlassBevelBrush}">
         <Border.Background>
           <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#54FFFFFF" Offset="0"/>
-            <GradientStop Color="#00FFFFFF" Offset="0.45"/>
-            <GradientStop Color="#2E000000" Offset="1"/>
+            <GradientStop Color="#A0FFFFFF" Offset="0"/>
+            <GradientStop Color="#00FFFFFF" Offset="0.26"/>
+            <GradientStop Color="#08000000" Offset="0.67"/>
+            <GradientStop Color="#1ADCE6FF" Offset="0.88"/>
+            <GradientStop Color="#58F1F4FF" Offset="1"/>
           </LinearGradientBrush>
         </Border.Background>
       </Border>
-
-      <!-- 2. Нижняя яркая полоса: свет «из-под стекла», как в референсе -->
-      <Border IsHitTestVisible="False" Height="9"
-              VerticalAlignment="Top" Margin="0,33,0,0"
-              CornerRadius="0,0,21,21">
-        <Border.Background>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#00FFFFFF" Offset="0"/>
-            <GradientStop Color="#55FFFFFF" Offset="1"/>
-          </LinearGradientBrush>
-        </Border.Background>
-      </Border>
-
-      <!-- 3. Тёплое свечение светлой половины -->
-      <Ellipse x:Name="GlowWarm" Width="72" Height="42"
-               HorizontalAlignment="Left" VerticalAlignment="Top"
-               Margin="2,2,0,0"
-               IsHitTestVisible="False"
-               Opacity="0.9">
-        <Ellipse.Fill>
-          <RadialGradientBrush>
-            <GradientStop Color="#C8FFE9B0" Offset="0"/>
-            <GradientStop Color="#46F5D9A0" Offset="0.5"/>
-            <GradientStop Color="#00F5D9A0" Offset="1"/>
-          </RadialGradientBrush>
-        </Ellipse.Fill>
-      </Ellipse>
-
-      <!-- 4. Холодное свечение ночной половины -->
-      <Ellipse x:Name="GlowCool" Width="64" Height="42"
-               HorizontalAlignment="Right" VerticalAlignment="Top"
-               Margin="0,2,4,0"
-               IsHitTestVisible="False"
-               Opacity="0.5">
-        <Ellipse.Fill>
-          <RadialGradientBrush>
-            <GradientStop Color="#B06E8BFF" Offset="0"/>
-            <GradientStop Color="#33818CFF" Offset="0.55"/>
-            <GradientStop Color="#00818CFF" Offset="1"/>
-          </RadialGradientBrush>
-        </Ellipse.Fill>
-      </Ellipse>
-
-      <!-- 5. Солнце: белый диск (в референсе солнце белое, без золота),
-           лучи и мягкий тёплый ореол. Позиция 55% ширины. -->
-      <Canvas x:Name="Sun" Width="130" Height="42"
-              VerticalAlignment="Top"
-              IsHitTestVisible="False">
-        <!-- Ореол -->
-        <Ellipse Canvas.Left="50" Canvas.Top="4" Width="44" Height="34" Opacity="0.5">
-          <Ellipse.Fill>
-            <RadialGradientBrush>
-              <GradientStop Color="#80E3A83C" Offset="0"/>
-              <GradientStop Color="#00E3A83C" Offset="1"/>
-            </RadialGradientBrush>
-          </Ellipse.Fill>
-        </Ellipse>
-        <!-- Лучи -->
-        <Path Stroke="#FFFFF7E0" StrokeThickness="1.4"
-              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.9"
-              Data="M80,12.5 L84.5,12.5 M77.4,18.4 L80.6,21.6 M71,21 L71,25.5 M64.6,18.4 L61.4,21.6 M62,12.5 L57.5,12.5 M64.6,6.6 L61.4,3.4 M71,4 L71,-0.5 M77.4,6.6 L80.6,3.4"/>
-        <!-- Диск: белое ядро, тёплая кайма -->
-        <Ellipse Canvas.Left="64" Canvas.Top="4" Width="14" Height="14">
-          <Ellipse.Fill>
-            <RadialGradientBrush GradientOrigin="0.38,0.34" Center="0.5,0.5">
-              <GradientStop Color="#FFFFFFFF" Offset="0"/>
-              <GradientStop Color="#FFFFFBF0" Offset="0.6"/>
-              <GradientStop Color="#FFFFE9BE" Offset="1"/>
-            </RadialGradientBrush>
-          </Ellipse.Fill>
-        </Ellipse>
-        <Ellipse Canvas.Left="67" Canvas.Top="6.5" Width="5" Height="3.6"
-                 Fill="#C8FFFFFF"/>
+      <Canvas>
+        <Grid x:Name="Lens" Width="50" Height="50" Canvas.Left="12" Canvas.Top="7">
+          <Grid.RenderTransform>
+            <TranslateTransform x:Name="LensOffset"/>
+          </Grid.RenderTransform>
+          <Grid x:Name="LensShape">
+          <Ellipse Margin="1,3,-2,-2" Fill="#26060B18"/>
+          <Ellipse StrokeThickness="1.25">
+            <Ellipse.Stroke>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="0.9,1">
+                <GradientStop Color="#FFFFFFFF" Offset="0"/>
+                <GradientStop Color="#78F4F7FF" Offset="0.37"/>
+                <GradientStop Color="#C0A2B0CB" Offset="0.69"/>
+                <GradientStop Color="#F5FFFFFF" Offset="1"/>
+              </LinearGradientBrush>
+            </Ellipse.Stroke>
+            <Ellipse.Fill>
+              <RadialGradientBrush GradientOrigin="0.27,0.17" Center="0.48,0.45" RadiusX="0.62" RadiusY="0.63">
+                <GradientStop Color="#C4F9FAFF" Offset="0"/>
+                <GradientStop Color="#9AC8D0E5" Offset="0.41"/>
+                <GradientStop Color="#557E8BA9" Offset="0.81"/>
+                <GradientStop Color="#B9C1CCE2" Offset="1"/>
+              </RadialGradientBrush>
+            </Ellipse.Fill>
+          </Ellipse>
+          <Ellipse Margin="2.5">
+            <Ellipse.Fill>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+                <GradientStop Color="#D2FFFFFF" Offset="0"/>
+                <GradientStop Color="#00FFFFFF" Offset="0.27"/>
+                <GradientStop Color="#00FFFFFF" Offset="0.75"/>
+                <GradientStop Color="#9AE7F0FF" Offset="1"/>
+              </LinearGradientBrush>
+            </Ellipse.Fill>
+          </Ellipse>
+          <Path Width="50" Height="50" Stroke="#DFFFFFFF" StrokeThickness="1.7"
+                StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                Data="M6,18 C9,9 16,5 25,4 M32,46 C39,44 44,39 46,33"/>
+          </Grid>
+        </Grid>
+        <Canvas x:Name="Sun" Width="24" Height="24" Canvas.Left="25" Canvas.Top="20">
+          <Path Stroke="#FF171C24" StrokeThickness="2.1"
+                StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                Data="M12,1 L12,3.8 M12,20.2 L12,23 M1,12 L3.8,12 M20.2,12 L23,12 M4.2,4.2 L6.1,6.1 M17.9,17.9 L19.8,19.8 M4.2,19.8 L6.1,17.9 M17.9,6.1 L19.8,4.2"/>
+          <Ellipse Width="11" Height="11" Canvas.Left="6.5" Canvas.Top="6.5" Fill="#FF171C24"/>
+        </Canvas>
+        <Path x:Name="Moon" Canvas.Left="135" Canvas.Top="20"
+              Width="24" Height="24" Stretch="Uniform"
+              Fill="#FFFBFCFF"
+              Data="M12,1 A11,11 0 1 0 23,16 A10,10 0 0 1 12,1 Z"/>
       </Canvas>
-
-      <!-- 6. Луна: белый полумесяц у правого края (85% ширины),
-           холодный компактный ореол -->
-      <Canvas x:Name="Moon" Width="130" Height="42"
-              VerticalAlignment="Top"
-              IsHitTestVisible="False">
-        <Ellipse Canvas.Left="96" Canvas.Top="2" Width="30" Height="34" Opacity="0.4">
-          <Ellipse.Fill>
-            <RadialGradientBrush>
-              <GradientStop Color="#669DB4FF" Offset="0"/>
-              <GradientStop Color="#009DB4FF" Offset="1"/>
-            </RadialGradientBrush>
-          </Ellipse.Fill>
-        </Ellipse>
-        <Path Data="M115.5,4.5 A11.5,11.5 0 1,0 115.5,27.5 A14,14 0 0,1 115.5,4.5 Z"
-              Fill="#FFFDFDFE"/>
-      </Canvas>
-
-      <!-- 7. Линза + отражение — общая группа: едут вместе.
-           Светлое состояние: центр линзы X=36; тёмное: X=92. -->
-      <Grid x:Name="LensGroup" Width="130" Height="50">
-        <Grid.RenderTransform>
-          <TranslateTransform x:Name="LensShift"/>
-        </Grid.RenderTransform>
-
-        <!-- Отражение ПОД капсулой (референс: #ECEFFA под линзой) -->
-        <Ellipse Width="46" Height="9"
-                 HorizontalAlignment="Left" VerticalAlignment="Top"
-                 Margin="13,44,0,0"
-                 IsHitTestVisible="False" Opacity="0.55">
-          <Ellipse.Fill>
-            <RadialGradientBrush>
-              <GradientStop Color="#D9ECF5FA" Offset="0"/>
-              <GradientStop Color="#00ECF5FA" Offset="1"/>
-            </RadialGradientBrush>
-          </Ellipse.Fill>
-        </Ellipse>
-
-        <!-- Ореол линзы: холодно-белое свечение, заливающее капсулу -->
-        <Ellipse Width="70" Height="52"
-                 HorizontalAlignment="Left" VerticalAlignment="Top"
-                 Margin="1,-3,0,0"
-                 IsHitTestVisible="False" Opacity="0.85">
-          <Ellipse.Fill>
-            <RadialGradientBrush>
-              <GradientStop Color="#80D2D5E6" Offset="0"/>
-              <GradientStop Color="#26D2D5E6" Offset="0.55"/>
-              <GradientStop Color="#00D2D5E6" Offset="1"/>
-            </RadialGradientBrush>
-          </Ellipse.Fill>
-        </Ellipse>
-
-        <!-- Тень линзы на треке -->
-        <Ellipse Width="40" Height="38"
-                 HorizontalAlignment="Left" VerticalAlignment="Top"
-                 Margin="16,7,0,0"
-                 IsHitTestVisible="False" Opacity="0.45">
-          <Ellipse.Fill>
-            <RadialGradientBrush>
-              <GradientStop Color="#59000000" Offset="0.55"/>
-              <GradientStop Color="#00000000" Offset="1"/>
-            </RadialGradientBrush>
-          </Ellipse.Fill>
-        </Ellipse>
-
-        <!-- Тело линзы: белое ядро → холодный край -->
-        <Ellipse Width="36" Height="36"
-                 HorizontalAlignment="Left" VerticalAlignment="Top"
-                 Margin="18,3,0,0">
-          <Ellipse.Fill>
-            <RadialGradientBrush GradientOrigin="0.4,0.32" Center="0.5,0.5">
-              <GradientStop Color="#FFFFFFFF" Offset="0"/>
-              <GradientStop Color="#FFF9FAFD" Offset="0.55"/>
-              <GradientStop Color="#FFE1E4F0" Offset="1"/>
-            </RadialGradientBrush>
-          </Ellipse.Fill>
-        </Ellipse>
-
-        <!-- Преломление: тёмная дуга в нижне-правой части линзы -->
-        <Path Data="M 54,21 A 18,18 0 0 1 26,35 A 15,15 0 0 0 54,21 Z"
-              Fill="#26303A50" IsHitTestVisible="False"
-              HorizontalAlignment="Left" VerticalAlignment="Top"/>
-
-        <!-- Окантовка: объёмный край -->
-        <Ellipse Width="36" Height="36"
-                 HorizontalAlignment="Left" VerticalAlignment="Top"
-                 Margin="18,3,0,0"
-                 Stroke="#B3FFFFFF" StrokeThickness="1"/>
-
-        <!-- Верхний блик линзы -->
-        <Ellipse Width="24" Height="13"
-                 HorizontalAlignment="Left" VerticalAlignment="Top"
-                 Margin="24,5,0,0" Opacity="0.95">
-          <Ellipse.Fill>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-              <GradientStop Color="#FFFFFFFF" Offset="0"/>
-              <GradientStop Color="#00FFFFFF" Offset="1"/>
-            </LinearGradientBrush>
-          </Ellipse.Fill>
-        </Ellipse>
-
-        <!-- Точечный блик (specular) -->
-        <Ellipse Width="8" Height="5"
-                 HorizontalAlignment="Left" VerticalAlignment="Top"
-                 Margin="26,7,0,0"
-                 Fill="#E6FFFFFF"/>
-      </Grid>
-
-      <!-- 8. Верхний блик стекла: толщина материала -->
-      <Border IsHitTestVisible="False"
-              Height="16" VerticalAlignment="Top"
-              CornerRadius="21,21,0,0"
-              Margin="1,1,1,0">
-        <Border.Background>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#8CFFFFFF" Offset="0"/>
-            <GradientStop Color="#00FFFFFF" Offset="1"/>
-          </LinearGradientBrush>
-        </Border.Background>
-      </Border>
     </Grid>
   </Button>
+    <Border Background="Transparent" Canvas.ZIndex="1"
+            PointerPressed="OnDragPressed" PointerMoved="OnDragMoved"
+            PointerReleased="OnDragReleased" PointerCaptureLost="OnDragCanceled"
+            PointerCanceled="OnDragCanceled"/>
+  </Grid>
 </UserControl>

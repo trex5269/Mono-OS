@@ -12,6 +12,13 @@ public sealed class DockLayoutTests
     private const double Width = 1920;
     private const double Height = 1080;
 
+    [Theory]
+    [InlineData(0, 126)]
+    [InlineData(1, 188)]
+    [InlineData(12, 870)]
+    public void App_strip_fits_visible_app_count(int apps, double expected)
+        => Assert.Equal(expected, DockLayout.AppStripExtent(apps));
+
     // ================== Ориентация ==================
 
     [Theory]

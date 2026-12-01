@@ -30,6 +30,7 @@ public partial class TaskbarViewModel : ObservableObject
 
     /// <summary>Подавляет применение темы при программной установке начального значения.</summary>
     private bool _suppressThemeApply;
+    private int _stripRevision;
 
     public TaskbarViewModel(
         ClockService clock,
@@ -414,13 +415,17 @@ public partial class TaskbarViewModel : ObservableObject
 
     private async System.Threading.Tasks.Task RebuildStripAsync()
     {
+        var revision = System.Threading.Interlocked.Increment(ref _stripRevision);
         try
         {
             var strip = await _dock.BuildStripAsync(
                 _windowMonitor.Windows, _windowMonitor.ForegroundKey);
 
-            Windows = new ObservableCollection<DockChipItem>(
-                strip.Select(item => new DockChipItem(item)));
+            if (revision == System.Threading.Volatile.Read(ref _stripRevision))
+            {
+                Windows = new ObservableCollection<DockChipItem>(
+                    strip.Select(item => new DockChipItem(item)));
+            }
         }
         catch (Exception ex)
         {
